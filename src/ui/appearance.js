@@ -20,7 +20,11 @@ for (const [value, title] of themeOptions) {
 themeSelect.value = document.documentElement.dataset.theme;
 const themeLabel = element("label", "Тема приложения");
 themeLabel.htmlFor = themeSelect.id;
-const themeRow = element("div", undefined, "appearance-setting");
+const themeRow = element(
+  "div",
+  undefined,
+  "app-setting-row appearance-setting",
+);
 themeRow.append(themeLabel, themeSelect);
 updatesBody.prepend(themeRow);
 

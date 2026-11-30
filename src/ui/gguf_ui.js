@@ -1,20 +1,56 @@
 function openGgufModels() {
   ggufDialog.showModal();
   refreshGguf().catch((error) => toast(error.message));
+  refreshOllama().catch((error) => toast(error.message));
 }
 
 const ggufPanel = element("section", undefined, "app-setting-row");
-const ggufOpen = element("button", "Настроить GGUF");
+const ggufOpen = element("button", "Настроить модели");
 ggufPanel.append(element("strong", "Локальные модели"), ggufOpen);
 updatesBody.prepend(ggufPanel);
 ggufOpen.onclick = openGgufModels;
 
 const ggufBody = element("div");
-const ggufDialog = settingsPopup(
-  "ggufDialog",
-  "Локальные модели GGUF",
-  ggufBody,
+const ggufDialog = settingsPopup("ggufDialog", "Локальные модели", ggufBody);
+const ollamaModels = element("ul", undefined, "local-model-list");
+const ollamaStatus = element("p", undefined, "sub");
+ollamaStatus.setAttribute("role", "status");
+const ollamaRefresh = element("button", "Обновить список");
+const ollamaSection = element("section", undefined, "local-model-section");
+ollamaSection.append(
+  element("h3", "Ollama"),
+  ollamaStatus,
+  ollamaModels,
+  ollamaRefresh,
 );
+const ggufSection = element("section", undefined, "local-model-section");
+ggufBody.append(ollamaSection, ggufSection);
+async function refreshOllama(start = false) {
+  ollamaRefresh.disabled = true;
+  ollamaStatus.hidden = false;
+  setText(ollamaStatus, "Поиск моделей Ollama…");
+  try {
+    const data = start
+      ? await window.pywebview.api.start_ollama()
+      : await request("models");
+    const installed = data.models.filter((model) => !model.startsWith("gguf:"));
+    ollamaModels.replaceChildren(
+      ...installed.map((model) => element("li", model)),
+    );
+    ollamaStatus.hidden = !!installed.length;
+    setText(
+      ollamaStatus,
+      data.online ? "Установленных моделей нет" : "Ollama не запущена",
+    );
+    setText(
+      ollamaRefresh,
+      data.online ? "Обновить список" : "Запустить Ollama",
+    );
+    ollamaRefresh.onclick = guard(() => refreshOllama(!data.online));
+  } finally {
+    ollamaRefresh.disabled = false;
+  }
+}
 const ggufPicker = element("select");
 ggufPicker.setAttribute("aria-label", "Модель GGUF");
 const ggufStatus = element("p", undefined, "sub");
@@ -49,12 +85,18 @@ for (const [key, label, number] of [
 const ggufSave = element("button", "Сохранить модель");
 ggufSave.type = "submit";
 ggufFields.append(ggufSave);
-const ggufStart = element("button", "Запустить модель", "primary");
+const ggufStart = element("button", "Проверить запуск");
 const ggufStop = element("button", "Остановить");
 const ggufLog = element("button", "Журнал запуска");
 const ggufActions = element("div", undefined, "flex wrap");
 ggufActions.append(ggufStart, ggufStop, ggufLog);
-ggufBody.append(ggufPicker, ggufStatus, ggufActions, ggufFields);
+ggufSection.append(
+  element("h3", "GGUF"),
+  ggufPicker,
+  ggufStatus,
+  ggufActions,
+  ggufFields,
+);
 
 let ggufState;
 function renderGguf() {

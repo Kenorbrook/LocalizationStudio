@@ -50,11 +50,25 @@ def _launch(store, jid):
         args = [sys.executable, str(ROOT / "app.py")]
     with store.db() as db:
         job = db.execute(
-            "SELECT state,project FROM jobs WHERE id=?",
+            "SELECT state,project,provider,settings FROM jobs WHERE id=?",
             (jid,),
         ).fetchone()
     if not job or job["state"] != "queued":
         raise ValueError("Запустить можно только задачу в очереди")
+    model = str(json.loads(job["settings"]).get("model", ""))
+    if job["provider"] == "local" and model.startswith("gguf:"):
+        try:
+            runtime = getattr(store, "gguf_runtime", None)
+            if runtime is None:
+                raise ValueError("Для запуска GGUF откройте Localization Studio.")
+            runtime.start(model, probe=False)
+        except (OSError, ValueError) as error:
+            with store.db() as db:
+                db.execute(
+                    "UPDATE jobs SET state='paused',error=? WHERE id=? AND state='queued'",
+                    (f"Не удалось запустить локальную модель: {error}", jid),
+                )
+            return
     args += ["--worker", str(jid), "--db", str(store.path)]
     process_log = inside(ensure(store, job["project"]), f"job-{jid}-process.log")
     launch_token = uuid.uuid4().hex

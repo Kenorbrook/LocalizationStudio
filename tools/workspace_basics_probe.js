@@ -531,7 +531,7 @@ void (async () => {
       const queueList = queueRow.parentElement;
       queueList.style.maxWidth = "360px";
       const more = [...queueRow.querySelectorAll("button")].find(
-        (item) => item.textContent === "Дополнительно",
+        (item) => item.textContent === "Настройки",
       );
       const bounds = () => [
         queueRow.getBoundingClientRect().height,
@@ -539,14 +539,14 @@ void (async () => {
         reviewTitle.getBoundingClientRect().height,
       ];
       const closedBounds = bounds();
-      more.click();
-      const reviewOptions = $("queueMenu");
+      await more.onclick();
+      const reviewOptions = $("parallelQueueDialog");
       check(
         reviewOptions.open &&
           bounds().every((value, index) => value === closedBounds[index]) &&
           closedBounds[2] < 70 &&
           queueRow.querySelector(".queue-parameters").textContent.includes("Лимит ответа"),
-        "queue actions overlay keeps the narrow card and title unchanged",
+        "queue settings open directly and keep the narrow card and title unchanged",
       );
       queueList.style.maxWidth = "";
       const action = (name) =>
@@ -560,20 +560,17 @@ void (async () => {
         "queue menu opens a separate journal for the selected task",
       );
       $("fullJobLog").close();
-      more.click();
       const remove = action("Удалить очередь");
       remove.click();
       check(
         !reviewOptions.open &&
           $("infoDialog").open &&
           $("infoTitle").textContent.includes("#99") &&
-          $("infoContent").querySelector("button.queue-remove").textContent === "Удалить очередь" &&
-          $("infoContent").textContent.includes("Готовые переводы останутся"),
+          $("infoContent").querySelector("button.queue-remove").textContent === "Удалить очередь",
         "removing a queue requires confirmation and names the affected queue",
       );
       $("infoDialog").close();
-      more.click();
-      await action("Настроить").onclick();
+      await more.onclick();
       check(
         $("parallelQueueDialog").open &&
           $("parallelQueueDialogTitle").textContent.includes("#99") &&

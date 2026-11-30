@@ -1,10 +1,9 @@
 /* The classic palette remains in the component stylesheets. */
-.appearance-setting {
+.app-setting-row.appearance-setting {
   display: grid;
   grid-template-columns: 1fr minmax(0, 240px);
   align-items: center;
   gap: 14px;
-  margin: 0 0 16px;
 }
 .appearance-setting select {
   width: 100%;

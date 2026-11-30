@@ -204,7 +204,7 @@ def json_request(url, data=None, headers=None, local=False):
         e.close()
         if local and e.code in {429, 500, 502, 503, 504}:
             raise ServiceUnavailable(
-                f"Провайдер временно недоступен: HTTP {e.code}"
+                f"Локальная модель временно недоступна: HTTP {e.code}"
             ) from None
         if not local and e.code in {400, 402}:
             message = (
@@ -214,6 +214,10 @@ def json_request(url, data=None, headers=None, local=False):
             )
             raise ServiceUnavailable(message) from None
         # Response bodies can contain echoed authentication data: do not log them.
+        if local:
+            raise ServiceUnavailable(
+                f"Локальный сервер отклонил запрос: HTTP {e.code}"
+            ) from None
         raise ServiceUnavailable(
             f"Ошибка провайдера HTTP {e.code}; проверьте адрес, доступ и ключ"
         ) from None
@@ -239,7 +243,7 @@ def json_request(url, data=None, headers=None, local=False):
                 ) from None
             if urlparse(url).path == "/v1/chat/completions":
                 raise ServiceUnavailable(
-                    "llama.cpp недоступна. Запустите GGUF-модель и продолжите очередь."
+                    "llama.cpp недоступна. Нажмите «Продолжить», чтобы снова запустить локальную модель."
                 ) from None
             raise ServiceUnavailable(
                 "Ollama недоступна на 127.0.0.1:11434: не отвечает проверка сервиса. Очередь сохранена на паузе; после восстановления связи нажмите «Продолжить»."
@@ -279,6 +283,29 @@ def models():
         }
     except ServiceUnavailable:
         return {"models": [], "online": False}
+
+
+def start_ollama():
+    inventory = models()
+    if inventory["online"]:
+        return inventory
+    try:
+        subprocess.Popen(
+            ["ollama", "serve"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            start_new_session=os.name != "nt",
+        )
+    except OSError:
+        return inventory
+    for _ in range(20):
+        inventory = models()
+        if inventory["online"]:
+            return inventory
+        time.sleep(1)
+    return inventory
 
 
 class Provider:
@@ -321,19 +348,7 @@ class Provider:
                 "Ожидание Ollama на 127.0.0.1:11434.",
                 flush=True,
             )
-            try:
-                subprocess.run(
-                    ["ollama", "ps"],
-                    timeout=15,
-                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-                )
-            except (OSError, subprocess.TimeoutExpired):
-                pass
-            for attempt in range(20):
-                if models()["online"]:
-                    break
-                time.sleep(1)
-            else:
+            if not start_ollama()["online"]:
                 raise ServiceUnavailable("Ollama не запустилась; очередь сохранена")
 
     def prompt(self, mode):

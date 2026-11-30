@@ -90,6 +90,13 @@ def run(store, jid, provider_factory=Provider):
         emit(f"PROGRESS {progress[0]}/{progress[1]} | {rate:.1f} lines/min")
 
     try:
+        if job["provider"] == "local" and str(settings.get("model", "")).startswith(
+            "gguf:"
+        ):
+            from gguf_runtime import wait_ready
+
+            if not wait_ready(store, jid, settings, emit):
+                return
         if job["stage"] == "analyze":
             from knowledge_analysis import run_analysis
 

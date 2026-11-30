@@ -108,7 +108,7 @@ def watch_worker(store, jid, process, launch_token=None):
         return
     with store.db() as db:
         job = db.execute(
-            f"SELECT state,error FROM jobs WHERE id=? AND {owner_column}=?",
+            f"SELECT state,error,project FROM jobs WHERE id=? AND {owner_column}=?",
             (jid, owner),
         ).fetchone()
         if not job:
@@ -135,3 +135,11 @@ def watch_worker(store, jid, process, launch_token=None):
             import logging
 
             logging.exception("Не удалось подготовить автоматический повтор ошибок")
+    if getattr(store, "gguf_runtime", None) and target in {
+        "done",
+        "incomplete",
+        "cancelled",
+    }:
+        from job_chain import schedule
+
+        schedule(store, job["project"])

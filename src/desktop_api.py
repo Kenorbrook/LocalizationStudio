@@ -16,6 +16,8 @@ class DesktopApi(CloseApi):
         from gguf_runtime import GgufRuntime
 
         self._gguf = GgufRuntime(closer.store) if closer else None
+        if closer:
+            closer.store.gguf_runtime = self._gguf
         self._hermes = hermes
         from plugin_catalog import PluginCatalog
 
@@ -32,14 +34,21 @@ class DesktopApi(CloseApi):
     def gguf_state(self):
         return self._gguf.status()
 
+    def start_ollama(self):
+        from providers import start_ollama
+
+        return start_ollama()
+
     def save_gguf(self, values):
         return self._gguf.save(values)
 
     def start_gguf(self, identity):
-        return self._gguf.start(identity)
+        with self._gguf.store.launch_lock:
+            return self._gguf.start(identity)
 
     def stop_gguf(self):
-        return self._gguf.stop()
+        with self._gguf.store.launch_lock:
+            return self._gguf.stop()
 
     def choose_gguf_file(self, runtime=False):
         from webview import FileDialog

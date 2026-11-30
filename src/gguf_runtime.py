@@ -6,6 +6,7 @@ import secrets
 import socket
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 
@@ -30,7 +31,9 @@ def catalog(database):
 def connection(database, model, context):
     session = _read(Path(database).with_name("gguf_session.json"), {})
     if session.get("model") != model:
-        raise ValueError("Запустите выбранную GGUF-модель в настройках приложения")
+        raise ValueError(
+            "Локальная GGUF-модель не запущена. Нажмите «Продолжить» в очереди."
+        )
     if context > session["context"]:
         raise ValueError(
             f"GGUF запущена с контекстом {session['context']}. Уменьшите контекст очереди или перезапустите модель с большим окном."
@@ -38,6 +41,58 @@ def connection(database, model, context):
     return f"http://127.0.0.1:{session['port']}", {
         "Authorization": "Bearer " + session["key"]
     }
+
+
+def wait_ready(store, job, settings, emit):
+    from providers import _gguf_ready
+    from worker_supervision import process_alive
+
+    url, headers = connection(
+        store.path, settings["model"], settings.get("context", 8192)
+    )
+    session_path = store.path.with_name("gguf_session.json")
+    session = _read(session_path, {})
+    message = (
+        "Загружается локальная модель «"
+        + settings["model"].removeprefix("gguf:")
+        + "»…"
+    )
+    if _gguf_ready(url + "/v1/chat/completions", headers):
+        return True
+    emit(message)
+    try:
+        with store.db() as db:
+            db.execute(
+                "UPDATE jobs SET error=? WHERE id=? AND state='running'", (message, job)
+            )
+        deadline = time.monotonic() + 900
+        while time.monotonic() < deadline:
+            with store.db() as db:
+                if (
+                    db.execute("SELECT state FROM jobs WHERE id=?", (job,)).fetchone()[
+                        0
+                    ]
+                    != "running"
+                ):
+                    return False
+            if (
+                _read(session_path, {}) != session
+                or process_alive(session.get("pid")) is False
+            ):
+                raise ValueError(
+                    "llama.cpp завершила загрузку с ошибкой. Откройте журнал локальной модели."
+                )
+            if _gguf_ready(url + "/v1/chat/completions", headers):
+                return True
+            time.sleep(1)
+        raise ValueError(
+            "Локальная модель не загрузилась за 15 минут. Проверьте журнал модели."
+        )
+    finally:
+        with store.db() as db:
+            db.execute(
+                "UPDATE jobs SET error='' WHERE id=? AND error=?", (job, message)
+            )
 
 
 class GgufRuntime:
@@ -109,13 +164,13 @@ class GgufRuntime:
                     "Поставьте очередь GGUF на паузу и дождитесь завершения запроса"
                 )
 
-    def start(self, identity):
+    def start(self, identity, *, probe=True):
         with self.lock:
             settings = catalog(self.database).get(identity)
             if not settings:
                 raise ValueError("GGUF-модель отсутствует")
             if self.process and self.process.poll() is None and self.active == identity:
-                return self.status()
+                return self.status() if probe else None
             self._assert_idle()
             self.dispose()
             runtime = self._file(settings["runtime"], ".exe", "llama-server.exe")
@@ -160,13 +215,17 @@ class GgufRuntime:
                 _write(
                     self.session,
                     dict(
-                        model=identity, port=port, key=key, context=settings["context"]
+                        model=identity,
+                        port=port,
+                        key=key,
+                        context=settings["context"],
+                        pid=self.process.pid,
                     ),
                 )
             except OSError:
                 self.dispose()
                 raise
-            return self.status()
+            return self.status() if probe else None
 
     def status(self):
         from providers import ServiceUnavailable, json_request

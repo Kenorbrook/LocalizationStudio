@@ -74,13 +74,20 @@ def _schedule(store, pid):
         ).fetchone():
             return None
         first = db.execute(
-            "SELECT id,settings FROM jobs WHERE project=? AND state='waiting' ORDER BY queue_order,id LIMIT 1",
+            "SELECT id,settings,provider FROM jobs WHERE project=? AND state='waiting' ORDER BY queue_order,id LIMIT 1",
             (pid,),
         ).fetchone()
         if not first:
             return None
         jid = first[0]
-        dependency = json.loads(first["settings"]).get("_analysis_job")
+        settings = json.loads(first["settings"])
+        if (
+            first["provider"] == "local"
+            and str(settings.get("model", "")).startswith("gguf:")
+            and not getattr(store, "gguf_runtime", None)
+        ):
+            return None
+        dependency = settings.get("_analysis_job")
         if dependency:
             prior = db.execute(
                 "SELECT state FROM jobs WHERE id=? AND project=?", (dependency, pid)

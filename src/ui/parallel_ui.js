@@ -41,12 +41,17 @@ const projectQueues = (() => {
   const cancel = element("button", "Отмена");
   cancel.type = "button";
   cancel.onclick = () => dialog.close();
+  const log = element("button", "Журнал");
+  const remove = element("button", "Удалить очередь", "queue-remove");
+  log.type = remove.type = "button";
   actions.append(
     workspaceUi.disabledReason(
       submit,
       () => status.textContent || "Дождитесь загрузки исполнителей",
     ),
     cancel,
+    log,
+    remove,
   );
   function field(label, input) {
     const box = element("label");
@@ -232,85 +237,49 @@ const projectQueues = (() => {
   function queueTitle(job) {
     return (stageTitles[job.stage] || "Задача") + " · " + modelLabel(job);
   }
-  const queueMenuActions = element("div", undefined, "queue-menu-actions");
-  const queueMenuName = element("p", undefined, "sub queue-menu-name");
-  const queueMenuBody = element("div");
-  queueMenuBody.append(queueMenuName, queueMenuActions);
-  const queueMenu = settingsPopup("queueMenu", "Дополнительно", queueMenuBody);
-
-  function showQueueMenu(job) {
-    setText(queueMenuName, queueTitle(job));
-    queueMenuActions.replaceChildren();
-    const queues = activeQueues();
-    const edit = element("button", "Настроить");
-    edit.disabled =
-      job.worker_active || !["paused", "waiting", "held"].includes(job.state);
-    edit.onclick = guard(() => {
-      queueMenu.close();
-      return open(false, job);
+  function removeQueue(job) {
+    dialog.close();
+    setText($("infoTitle"), "Удалить очередь #" + job.id + "?");
+    const confirm = element("button", "Удалить очередь", "queue-remove");
+    confirm.onclick = guard(async () => {
+      await request("control", { id: job.id, mode: "cancel" });
+      $("infoDialog").close();
+      await refresh();
     });
-    queueMenuActions.append(
-      workspaceUi.disabledReason(edit, () =>
-        job.worker_active || job.state === "running"
-          ? "Приостановите задачу и дождитесь завершения запроса"
-          : "Подождите, пока очередь запустится",
-      ),
-    );
-    if (job.state === "waiting") {
-      const startNow = element("button", "Запустить сейчас");
-      startNow.onclick = guard(async () => {
-        if (studioState.dirty.size)
-          throw Error("Сохраните или отмените правки");
-        queueMenu.close();
-        await request("control", {
-          id: job.id,
-          mode: "start",
-          preserve_project_settings: true,
-        });
-        await refresh();
+    $("infoContent").replaceChildren(element("p", queueTitle(job)), confirm);
+    $("infoDialog").showModal();
+  }
+
+  function waitingControls(job, queues) {
+    const startNow = element("button", "Запустить");
+    startNow.onclick = guard(async () => {
+      if (studioState.dirty.size) throw Error("Сохраните или отмените правки");
+      await request("control", {
+        id: job.id,
+        mode: "start",
+        preserve_project_settings: true,
       });
-      queueMenuActions.append(startNow);
-      const waiting = queues.filter((item) => item.state === "waiting");
-      for (const [direction, label] of [
-        ["up", "Поднять"],
-        ["down", "Опустить"],
-      ]) {
+      await refresh();
+    });
+    const waiting = queues.filter((item) => item.state === "waiting");
+    return [
+      startNow,
+      ...[
+        ["up", "↑", "Поднять приоритет"],
+        ["down", "↓", "Опустить приоритет"],
+      ].map(([direction, label, help]) => {
         const priority = element("button", label);
+        priority.title = help;
+        priority.setAttribute("aria-label", help);
         priority.disabled =
           waiting[direction === "up" ? 0 : waiting.length - 1]?.id === job.id;
         priority.onclick = guard(async () => {
-          queueMenu.close();
           await request("queue-priority", { id: job.id, direction });
           await refresh();
         });
-        queueMenuActions.append(priority);
-      }
-    }
-    const log = element("button", "Журнал");
-    log.onclick = guard(() => {
-      queueMenu.close();
-      return showJobLog(job);
-    });
-    queueMenuActions.append(log);
-    const remove = element("button", "Удалить очередь", "queue-remove");
-    remove.onclick = () => {
-      queueMenu.close();
-      setText($("infoTitle"), "Удалить очередь #" + job.id + "?");
-      const confirm = element("button", "Удалить очередь", "queue-remove");
-      confirm.onclick = guard(async () => {
-        await request("control", { id: job.id, mode: "cancel" });
-        $("infoDialog").close();
-        await refresh();
-      });
-      $("infoContent").replaceChildren(
-        element("p", queueTitle(job)),
-        element("p", "Готовые переводы останутся в проекте.", "sub"),
-        confirm,
-      );
-      $("infoDialog").showModal();
-    };
-    queueMenuActions.append(remove);
-    queueMenu.showModal();
+        return priority;
+      }),
+    ];
   }
 
   let rendered = "";
@@ -398,9 +367,11 @@ const projectQueues = (() => {
           });
           controls.append(button);
         }
-        const more = element("button", "Дополнительно");
+        if (job.state === "waiting")
+          controls.append(...waitingControls(job, queues));
+        const more = element("button", "Настройки");
         more.setAttribute("aria-haspopup", "dialog");
-        more.onclick = () => showQueueMenu(job);
+        more.onclick = guard(() => open(false, job));
         controls.append(more);
         row.dataset.job = job.id;
         title.title = title.textContent;
@@ -442,7 +413,7 @@ const projectQueues = (() => {
     tuningSummary.hidden = !recommended;
     for (const key of contextFields) {
       const input = inputs[key].input;
-      input.disabled = !!recommended;
+      input.disabled = executor.disabled || !!recommended;
       input.closest("label").hidden = !!recommended;
     }
     if (recommended) {
@@ -465,7 +436,7 @@ const projectQueues = (() => {
   function renderExecutor(prefill = "") {
     const connection = chosenConnection();
     modelField.hidden = !connection;
-    discover.hidden = !connection;
+    discover.hidden = !connection || executor.disabled;
     model.required = !!connection;
     inputs.max_calls.input.closest("label").hidden =
       !connection && !executor.value.startsWith("mcp:");
@@ -522,6 +493,16 @@ const projectQueues = (() => {
     const version = ++openVersion;
     splitting = split;
     editing = job;
+    const readOnly =
+      !!job &&
+      (job.worker_active || !["paused", "waiting", "held"].includes(job.state));
+    log.hidden = remove.hidden = !job;
+    log.onclick = guard(() => job && showJobLog(job));
+    remove.onclick = () => job && removeQueue(job);
+    cancel.hidden = !!job;
+    submit.closest(".disabled-reason").hidden = readOnly;
+    for (const control of form.querySelectorAll("input, select"))
+      control.disabled = readOnly;
     tuningDetails.open = !!job;
     setText(
       $("parallelQueueDialogTitle"),
@@ -640,8 +621,9 @@ const projectQueues = (() => {
         ? defaults.cloud_model
         : "",
     );
-    submit.disabled = executor.options.length < 2;
-    if (submit.disabled)
+    submit.disabled = readOnly || executor.options.length < 2;
+    if (readOnly) message("Приостановите очередь, чтобы изменить параметры");
+    else if (submit.disabled)
       message(
         !canUseApi &&
           (cloud.value || []).some(

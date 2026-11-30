@@ -739,6 +739,21 @@ body .ux-toggle input {
   gap: 8px;
   margin: 0;
 }
+.local-model-section + .local-model-section {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.local-model-section h3 {
+  margin: 0 0 12px;
+}
+.local-model-list {
+  padding-inline-start: 20px;
+  overflow-wrap: anywhere;
+}
+.local-model-list:empty {
+  display: none;
+}
 .app-setting-actions {
   display: flex;
   align-items: center;
