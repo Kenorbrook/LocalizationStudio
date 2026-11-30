@@ -4,6 +4,27 @@ void (async () => {
     if (!condition) throw new Error(name);
     checks.push(name);
   }
+  function checkTooltipContrast(anchor, theme, kind) {
+    anchor.dispatchEvent(new MouseEvent("mouseenter"));
+    const tip = $("contextTooltip");
+    const style = getComputedStyle(tip);
+    const luminance = (color) => {
+      const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+      if (!match) throw Error("Expected opaque tooltip color: " + color);
+      const [r, g, b] = match.slice(1).map((part) => {
+        const c = Number(part) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const a = luminance(style.color);
+    const b = luminance(style.backgroundColor);
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    check(tip.getBoundingClientRect().height > 0 && !tip.hidden &&
+        anchor.getAttribute("aria-describedby") === tip.id && ratio >= 4.5,
+      theme + " " + kind + " tooltip contrast " + ratio.toFixed(2));
+    anchor.dispatchEvent(new MouseEvent("mouseleave"));
+  }
   try {
     for (let attempt = 0; attempt < 100 && !studioState.snapshot; attempt++)
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -73,6 +94,15 @@ void (async () => {
     for (const option of appearance.options) {
       appearance.value = option.value;
       await appearance.onchange();
+      updatesDialog.close();
+      checkTooltipContrast(document.querySelector(".dashboard-bar[tabindex]"), option.value, "chart");
+      workspaceUi.openSettings("context");
+      const settings = $("projectSettingsDialog");
+      const help = [...settings.querySelectorAll(".ux-help")].find((button) => button.offsetWidth);
+      checkTooltipContrast(help, option.value, "help");
+      checkTooltipContrast($("analyzeKnowledge").parentElement, option.value, "disabled");
+      settings.close();
+      openAppSettings();
       const canvas = getComputedStyle(center);
       signatures.add(canvas.backgroundColor + canvas.backgroundImage);
       check(
