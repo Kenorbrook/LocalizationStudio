@@ -38,12 +38,9 @@ html[data-theme]:not([data-theme="studio"])
   :is(button, input, select, textarea, .dashboard-card) {
   border-radius: var(--appearance-radius, 7px);
 }
-:where(html[data-theme]:not([data-theme="studio"])) .dashboard-card {
+html:where([data-theme]:not([data-theme="studio"])) .dashboard-card {
   background: var(--appearance-card, var(--panel));
   box-shadow: var(--appearance-shadow, none);
-}
-html[data-theme]:not([data-theme="studio"]) .dashboard-segment {
-  background-image: var(--appearance-meter, none);
 }
 html[data-theme]:not([data-theme="studio"]) .compact-jobs button {
   border-left: 3px solid var(--line);
@@ -83,16 +80,14 @@ html[data-theme="paper"] {
   --accent: #963e2b;
   --appearance-field: #fff9ec;
   --appearance-button: #eedec0;
-  --appearance-header:
-    url("/paper-grain.png"),
-    linear-gradient(105deg, #e4cca3, #f2e5c8 62%, #d6b786);
-  --appearance-rail: url("/paper-grain.png"), #e9d8b5;
+  --appearance-header: linear-gradient(105deg, #e4cca3, #f2e5c8 62%, #d6b786);
+  --appearance-rail: #ebddc0;
   --appearance-canvas:
-    url("/paper-grain.png"),
-    repeating-linear-gradient(0deg, transparent 0 23px, #8d9a7929 23px 24px),
-    repeating-linear-gradient(90deg, #f3e8cc 0 23px, #d4d7b9 23px 24px);
-  --appearance-card:
-    url("/paper-grain.png"), linear-gradient(170deg, #fff6df, #f1e2c2);
+    linear-gradient(#f1e3c9d9, #eedfc2e6),
+    url("/paper-grain.png") center / 580px auto,
+    repeating-linear-gradient(0deg, #f4e8d1 0 35px, #b9ad9160 35px 36px),
+    #f4e8d1;
+  --appearance-card: linear-gradient(170deg, #fff8e7, #f6e9cd);
   --appearance-shadow: 2px 4px 0 #795b3131, inset 0 -4px 10px #a77c3b35;
   --appearance-heading: Georgia, serif;
   --appearance-radius: 3px;
@@ -112,22 +107,18 @@ html[data-theme="book"] {
   --accent: #762a44;
   --appearance-field: #fff9ea;
   --appearance-button: #efdfc6;
-  --appearance-header:
-    url("/paper-grain.png"),
-    linear-gradient(100deg, #441c34, #772e4b 60%, #4f2239);
-  --appearance-rail:
-    url("/paper-grain.png"),
-    linear-gradient(100deg, #e7d1a8, #f6e8ce 93%, #cdb381);
+  --appearance-header: linear-gradient(100deg, #441c34, #772e4b 60%, #4f2239);
+  --appearance-rail: linear-gradient(100deg, #e7d1a8, #f6e8ce 93%, #dec69b);
   --appearance-canvas:
     linear-gradient(
       90deg,
-      #b0875d55,
+      #b0875d38,
       transparent 6% 48%,
-      #7f54212e 50%,
+      #7f542119 50%,
       transparent 52% 94%,
-      #ae825643
+      #ae825628
     ),
-    url("/paper-grain.png"), #f6ebd2;
+    #f6ebd2;
   --appearance-card: linear-gradient(100deg, #fff8e6, #fff6de 92%, #ebd6af);
   --appearance-heading: Georgia, "Times New Roman", serif;
   --appearance-radius: 2px;
@@ -159,11 +150,10 @@ html[data-theme="print"] {
   --accent: #b3340b;
   --appearance-field: #fffdf3;
   --appearance-button: #e8e3d4;
-  --appearance-header:
-    url("/ink-grain.png"), linear-gradient(106deg, #242320, #121210);
-  --appearance-rail: url("/ink-grain.png"), #e6e1d4;
-  --appearance-canvas: url("/ink-grain.png"), #f2efdf;
-  --appearance-card: url("/ink-grain.png"), #fbf8ed;
+  --appearance-header: linear-gradient(106deg, #242320, #121210);
+  --appearance-rail: #e6e1d4;
+  --appearance-canvas: #f2efdf;
+  --appearance-card: #fbf8ed;
   --appearance-shadow: 4px 4px #22221d;
   --appearance-heading: "Arial Black", "Segoe UI", sans-serif;
   --appearance-radius: 0;
@@ -193,19 +183,15 @@ html[data-theme="console"] {
   --appearance-field: #1c1714;
   --appearance-button: #42352d;
   --appearance-header:
-    url("/metal-grain.png"), linear-gradient(#59483d, #26201c);
-  --appearance-rail:
-    url("/metal-grain.png"), linear-gradient(90deg, #372c25, #201a16);
-  --appearance-canvas: url("/metal-grain.png"), #25201c;
-  --appearance-card:
-    url("/metal-grain.png"), linear-gradient(160deg, #3b3029, #231d19);
+    linear-gradient(180deg, #392b23d9, #211a15ed),
+    url("/metal-grain.png") center / 760px auto, #4e3d32;
+  --appearance-rail: linear-gradient(90deg, #332a24, #241e1a);
+  --appearance-canvas:
+    linear-gradient(145deg, #2d231deb, #211b17f5),
+    url("/metal-grain.png") center / 900px auto, #2b231e;
+  --appearance-card: linear-gradient(160deg, #40342c, #29221e);
   --appearance-shadow: inset 0 1px #ad8d7865, 0 4px 0 #151210;
   --appearance-heading: Consolas, monospace;
-  --appearance-meter: repeating-linear-gradient(
-    0deg,
-    #1f150b 0 2px,
-    transparent 2px 8px
-  );
   --appearance-radius: 4px;
 }
 [data-theme="console"] .dashboard-progress-card,
@@ -229,6 +215,7 @@ html[data-theme="polar"] {
   --appearance-header: linear-gradient(110deg, #172a50, #254379 46%, #573c83);
   --appearance-rail: linear-gradient(165deg, #2b4470, #172449 45%, #202149);
   --appearance-canvas:
+    url("/ice-cracks.png") center / 100% 100% no-repeat fixed,
     radial-gradient(ellipse at 8% 3%, #326fa2, transparent 55%),
     radial-gradient(ellipse at 100% 18%, #734b9b, transparent 55%),
     linear-gradient(153deg, #132343, #201943);
@@ -254,8 +241,8 @@ html[data-theme="city"] {
   --appearance-header: linear-gradient(90deg, #123467, #225a9d);
   --appearance-rail: repeating-linear-gradient(
     125deg,
-    #c6d3df 0 1px,
-    #dbe3eb 1px 15px
+    #cddae6 0 1px,
+    #dfe7ee 1px 26px
   );
   --appearance-canvas: linear-gradient(145deg, #eef3f1, #dce5ed);
   --appearance-heading: "Bahnschrift", "Segoe UI", sans-serif;
@@ -286,12 +273,10 @@ html[data-theme="film"] {
   --green: #afe4ce;
   --appearance-field: #221528;
   --appearance-button: #45304d;
-  --appearance-header:
-    url("/ink-grain.png"), linear-gradient(90deg, #211828, #3d2746 67%, #612d57);
+  --appearance-header: linear-gradient(90deg, #211828, #3d2746 67%, #612d57);
   --appearance-rail: linear-gradient(165deg, #271b31, #39223c);
-  --appearance-canvas:
-    url("/ink-grain.png"),
-    radial-gradient(ellipse at 85% 5%, #53284d, #211829 66%);
+  --appearance-canvas: radial-gradient(ellipse at 85% 5%, #66365e, #211829 68%);
+  --appearance-card: linear-gradient(155deg, #39283f, #2d2133);
   --appearance-shadow: 0 6px 18px #170d1d5c;
   --appearance-heading: "Bahnschrift", "Segoe UI", sans-serif;
   --appearance-radius: 6px;
@@ -328,15 +313,15 @@ html[data-theme="garden"] {
   --accent: #325d46;
   --appearance-field: #fffbea;
   --appearance-button: #e4e9cf;
-  --appearance-header:
-    url("/paper-grain.png"),
-    linear-gradient(104deg, #d0ddae, #f4e9ce 63%, #e9c5b6);
-  --appearance-rail:
-    url("/paper-grain.png"), linear-gradient(165deg, #e5ebd2, #c6d6b4);
-  --appearance-canvas:
-    url("/paper-grain.png"),
-    radial-gradient(ellipse at 100% 2%, #eed3c5, #eeedd5 50%, #d1dfbd);
-  --appearance-card: url("/paper-grain.png"), #fbf8e5;
+  --appearance-header: linear-gradient(104deg, #d0ddae, #f4e9ce 63%, #e9c5b6);
+  --appearance-rail: linear-gradient(165deg, #e5ebd2, #c6d6b4);
+  --appearance-canvas: radial-gradient(
+    ellipse at 100% 2%,
+    #eed3c5,
+    #eeedd5 50%,
+    #d1dfbd
+  );
+  --appearance-card: #fbf8e5;
   --appearance-shadow: 0 3px 11px #48624720;
   --appearance-heading: Georgia, serif;
   --appearance-radius: 14px;
@@ -344,7 +329,6 @@ html[data-theme="garden"] {
 [data-theme="garden"] .dashboard-progress-card {
   background:
     url("/botanical.png") right 14px bottom 6px / auto 95% no-repeat,
-    url("/paper-grain.png"),
     linear-gradient(96deg, #f0f2d8, #d8e3be);
   padding-right: 108px;
 }

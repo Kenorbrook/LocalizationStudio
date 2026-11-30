@@ -945,9 +945,10 @@ dialog.settings-popup[open] {
 .dashboard-grid span {
   position: absolute;
   width: 100%;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
 }
 .dashboard-bar {
+  position: relative;
   flex: 1 1 0;
   display: flex;
   flex-direction: column-reverse;

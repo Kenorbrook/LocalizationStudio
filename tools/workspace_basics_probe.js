@@ -81,12 +81,27 @@ void (async () => {
           center.scrollWidth <= center.clientWidth + 1,
         "theme applies without overflow: " + option.value,
       );
+      const cards = [...document.querySelectorAll(".dashboard-card")];
+      check(
+        cards.every((card) => {
+          const style = getComputedStyle(card);
+          return !style.backgroundImage.includes("grain.png") &&
+            !style.backgroundImage.includes("ice-cracks.png") &&
+            (style.backgroundColor.startsWith("rgb(") || style.backgroundImage.includes("gradient("));
+        }) &&
+          [...document.querySelectorAll(".dashboard-segment")].every(
+            (segment) => getComputedStyle(segment).backgroundImage === "none",
+          ),
+        "dashboard surfaces and chart bars stay clear: " + option.value,
+      );
+      if (option.value === "polar")
+        check(canvas.backgroundImage.includes("ice-cracks.png") && canvas.backgroundAttachment.startsWith("fixed"), "polar fractures span the viewport");
     }
     check(signatures.size === 9, "nine distinct canvas treatments");
     check(
       getComputedStyle(document.querySelector(".dashboard-progress-card"))
         .backgroundImage.includes("botanical.png"),
-      "garden illustration sits above the card texture",
+      "garden illustration sits above the clean card surface",
     );
     appearance.value = "city";
     await appearance.onchange();
@@ -102,7 +117,7 @@ void (async () => {
       savedPage.includes('data-theme="garden"'),
       "next window restores saved theme before rendering",
     );
-    for (const name of ["paper-grain", "ink-grain", "metal-grain", "botanical"]) {
+    for (const name of ["paper-grain", "metal-grain", "ice-cracks", "botanical"]) {
       const response = await fetch("/" + name + ".png");
       check(
         response.ok && response.headers.get("Content-Type") === "image/png" &&
