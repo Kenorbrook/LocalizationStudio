@@ -9,6 +9,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -35,7 +37,9 @@ jobs:
       - name: Build and package
         shell: pwsh
         run: |
-          ./build.ps1
+          ./.venv/Scripts/python.exe tools/stage_resource_release.py
+          if ($LASTEXITCODE -eq 2) { ./build.ps1 }
+          elseif ($LASTEXITCODE -ne 0) { throw 'Resource bundle staging failed' }
           ./.venv/Scripts/python.exe tools/package_release.py
           if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
       - name: Publish

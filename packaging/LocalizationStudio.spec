@@ -11,6 +11,7 @@ a = Analysis(
     pathex=[str(base), str(base / "translation_tools")],
     binaries=[],
     datas=[
+        (str(base / "app-version.txt"), "."),
         (str(base / "ui"), "ui"),
         (str(project / "build/plugin-seeds"), "builtin_plugins"),
         (str(project / "docs/TRANSLATION_POLICY.md"), "."),

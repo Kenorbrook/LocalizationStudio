@@ -3,7 +3,9 @@ import sysconfig
 
 base = Path(SPECPATH).parent / "src"
 ssl_policy = Path(sysconfig.get_path("stdlib")) / "codex-rejected-cas.pem"
-runtime_data = [(str(ssl_policy), ".")] if ssl_policy.is_file() else []
+runtime_data = [(str(base / "app-version.txt"), ".")]
+if ssl_policy.is_file():
+    runtime_data.append((str(ssl_policy), "."))
 a = Analysis(
     [str(base / "updater.py")],
     pathex=[str(base)],
