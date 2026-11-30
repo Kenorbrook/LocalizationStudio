@@ -1,0 +1,430 @@
+html:is(
+  [data-theme="themes--paper"],
+  [data-theme="themes--book"],
+  [data-theme="print"],
+  [data-theme="themes--city"],
+  [data-theme="themes--garden"]
+) {
+  color-scheme: light;
+  --red: #a12134;
+  --green: #225f3f;
+  --yellow: #714a0a;
+  --appearance-primary-text: #fff;
+}
+html:where(
+    [data-theme="themes--paper"],
+    [data-theme="themes--book"],
+    [data-theme="print"],
+    [data-theme="themes--city"],
+    [data-theme="themes--garden"]
+  )
+  :is(.dashboard-bar, .dashboard-swatch) {
+  filter: brightness(0.7) saturate(1.28);
+}
+html[data-theme="themes--paper"] {
+  --bg: #e9ddc3;
+  --panel: #fff3d9;
+  --ink: #30251b;
+  --muted: #62503b;
+  --line: #bcaa8a;
+  --accent: #963e2b;
+  --appearance-field: #fff9ec;
+  --appearance-button: #eedec0;
+  --appearance-header: linear-gradient(105deg, #e4cca3, #f2e5c8 62%, #d6b786);
+  --appearance-rail: url("./paper-grain.png") center / 310px auto, #ebddc0;
+  --appearance-canvas:
+    url("./paper-grain.png") center / 340px auto,
+    repeating-linear-gradient(0deg, transparent 0 30px, #97876755 30px 31px),
+    linear-gradient(115deg, #d8c59f, #f1e4c7 62%, #e1cca4);
+  --appearance-card: linear-gradient(170deg, #fff8e7, #f6e9cd);
+  --appearance-shadow: 2px 4px 0 #795b3131, inset 0 -4px 10px #a77c3b35;
+  --appearance-heading: Georgia, serif;
+  --appearance-radius: 3px;
+}
+[data-theme="themes--paper"] .dashboard-progress-card {
+  border-left: 5px solid #a8533a;
+}
+[data-theme="themes--paper"] .dashboard-queue-card {
+  border-top: 4px solid #69734c;
+}
+html[data-theme="themes--book"] {
+  --bg: #ead8b9;
+  --panel: #fff7df;
+  --ink: #38241f;
+  --muted: #6d4b45;
+  --line: #cab596;
+  --accent: #762a44;
+  --appearance-field: #fff9ea;
+  --appearance-button: #efdfc6;
+  --appearance-header:
+    repeating-linear-gradient(32deg, transparent 0 3px, #edb88524 3px 4px),
+    repeating-linear-gradient(122deg, transparent 0 3px, #13081b40 3px 4px),
+    linear-gradient(100deg, #441c34, #772e4b 60%, #4f2239);
+  --appearance-rail: linear-gradient(100deg, #e7d1a8, #f6e8ce 93%, #dec69b);
+  --appearance-canvas:
+    linear-gradient(
+      90deg,
+      #b0875d38,
+      transparent 6% 48%,
+      #7f542119 50%,
+      transparent 52% 94%,
+      #ae825628
+    ),
+    #f6ebd2;
+  --appearance-card: linear-gradient(100deg, #fff8e6, #fff6de 92%, #ebd6af);
+  --appearance-heading: Georgia, "Times New Roman", serif;
+  --appearance-radius: 2px;
+}
+[data-theme="themes--book"] body > header {
+  color: #ffefd0;
+  border-bottom: 4px double #d1ad72;
+}
+[data-theme="themes--book"] .brand small {
+  color: #f0d1a2;
+}
+[data-theme="themes--book"] .dashboard-card {
+  border-width: 0 0 1px;
+}
+[data-theme="themes--book"] .dashboard-card h2 {
+  font-size: 1.18rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-theme="themes--book"] .dashboard-graph {
+  height: 144px;
+}
+html[data-theme="themes--console"] {
+  --bg: #211915;
+  --panel: #332923;
+  --ink: #f6e8cc;
+  --muted: #d7bda3;
+  --line: #6c5748;
+  --accent: #ffb756;
+  --red: #ffa38b;
+  --green: #c8df9d;
+  --appearance-field: #1c1714;
+  --appearance-button: #42352d;
+  --appearance-header:
+    url("./metal-grain.png") center / 450px 170px,
+    linear-gradient(180deg, #57473a, #2d231d 85%, #705a48);
+  --appearance-rail: linear-gradient(90deg, #332a24, #241e1a);
+  --appearance-canvas:
+    url("./metal-grain.png") center / 640px 220px,
+    linear-gradient(140deg, #4a3d32, #2c241f);
+  --appearance-card: linear-gradient(160deg, #40342c, #29221e);
+  --appearance-shadow: inset 0 1px #ad8d7865, 0 4px 0 #151210;
+  --appearance-heading: Consolas, monospace;
+  --appearance-radius: 4px;
+}
+[data-theme="themes--console"] .dashboard-progress-card,
+[data-theme="themes--console"] .dashboard-graph-card {
+  border-top: 2px solid #c38a52;
+}
+[data-theme="themes--console"] .dashboard-graph {
+  height: 95px;
+}
+[data-theme="themes--console"] .dashboard-segment {
+  background-image: repeating-linear-gradient(
+    0deg,
+    #1f150b 0 2px,
+    transparent 2px 8px
+  );
+}
+html[data-theme="themes--polar"] {
+  --bg: #101a34;
+  --panel: #222f57;
+  --ink: #f4f6ff;
+  --muted: #c8d5f6;
+  --line: #6575a9;
+  --accent: #8fe6ff;
+  --red: #ffb2c1;
+  --green: #a6ffd9;
+  --appearance-field: #162245;
+  --appearance-button: #304271;
+  --appearance-header: linear-gradient(110deg, #172a50, #254379 46%, #573c83);
+  --appearance-rail: linear-gradient(165deg, #2b4470, #172449 45%, #202149);
+  --appearance-canvas:
+    url("./ice-cracks.png") center / 100% 100% no-repeat fixed,
+    radial-gradient(ellipse at 8% 3%, #326fa2, transparent 55%),
+    radial-gradient(ellipse at 100% 18%, #734b9b, transparent 55%),
+    linear-gradient(153deg, #132343, #201943);
+  --appearance-card: linear-gradient(130deg, #31497c, #272c5c 55%, #4b386e);
+  --appearance-shadow: inset 0 1px #b4d7ff80, 0 9px 26px #0a113353;
+  --appearance-radius: 15px;
+}
+[data-theme="themes--polar"] .dashboard-progress-card {
+  background: linear-gradient(115deg, #22517f, #413f84 69%, #684886);
+}
+[data-theme="themes--polar"] .dashboard-bar {
+  border-radius: 8px 8px 0 0;
+}
+html[data-theme="themes--city"] {
+  --bg: #e6e9e9;
+  --panel: #f6f8f6;
+  --ink: #142947;
+  --muted: #455972;
+  --line: #a3b4c9;
+  --accent: #154d9d;
+  --appearance-field: #fff;
+  --appearance-button: #dce5ed;
+  --appearance-header: linear-gradient(90deg, #123467, #225a9d);
+  --appearance-rail: repeating-linear-gradient(
+    125deg,
+    #cddae6 0 1px,
+    #dfe7ee 1px 26px
+  );
+  --appearance-canvas:
+    repeating-linear-gradient(90deg, transparent 0 63px, #647b901d 63px 64px),
+    repeating-linear-gradient(0deg, transparent 0 63px, #647b901d 63px 64px),
+    linear-gradient(145deg, #eef3f1, #dce5ed);
+  --appearance-heading: "Bahnschrift", "Segoe UI", sans-serif;
+  --appearance-shadow: 0 3px 0 #b0c3d4;
+  --appearance-radius: 3px;
+}
+[data-theme="themes--city"] body > header {
+  color: #fff;
+  border-bottom: 5px solid #f9cc41;
+}
+[data-theme="themes--city"] .brand small {
+  color: #ffdc59;
+}
+[data-theme="themes--city"] .dashboard-card {
+  border-left: 7px solid #2560a7;
+}
+[data-theme="themes--city"] .dashboard-queue-card {
+  border-left-color: #e3af23;
+}
+html[data-theme="themes--film"] {
+  --bg: #211829;
+  --panel: #312238;
+  --ink: #fff1ff;
+  --muted: #d9b9df;
+  --line: #73557b;
+  --accent: #ffaecf;
+  --red: #ff9d9d;
+  --green: #afe4ce;
+  --appearance-field: #221528;
+  --appearance-button: #45304d;
+  --appearance-header: linear-gradient(90deg, #211828, #3d2746 67%, #612d57);
+  --appearance-rail: linear-gradient(165deg, #271b31, #39223c);
+  --appearance-canvas:
+    repeating-linear-gradient(
+      91deg,
+      transparent 0 137px,
+      #d796b32e 138px,
+      transparent 140px 247px
+    ),
+    radial-gradient(ellipse at 85% 5%, #764569, #211829 68%);
+  --appearance-card: linear-gradient(155deg, #39283f, #2d2133);
+  --appearance-shadow: 0 6px 18px #170d1d5c;
+  --appearance-heading: "Bahnschrift", "Segoe UI", sans-serif;
+  --appearance-radius: 6px;
+}
+[data-theme="themes--film"] .dashboard-progress-card {
+  background: linear-gradient(110deg, #4d2e54, #2d2035);
+}
+html[data-theme="themes--garden"] {
+  --bg: #e7e7cf;
+  --panel: #f9f4df;
+  --ink: #24392d;
+  --muted: #485b49;
+  --line: #a5ad8f;
+  --accent: #325d46;
+  --appearance-field: #fffbea;
+  --appearance-button: #e4e9cf;
+  --appearance-header: linear-gradient(104deg, #d0ddae, #f4e9ce 63%, #e9c5b6);
+  --appearance-rail:
+    repeating-linear-gradient(5deg, transparent 0 4px, #65774b24 4px 5px),
+    repeating-linear-gradient(94deg, transparent 0 5px, #faf6db61 5px 7px),
+    linear-gradient(165deg, #e5ebd2, #c6d6b4);
+  --appearance-canvas: radial-gradient(
+    ellipse at 100% 2%,
+    #eed3c5,
+    #eeedd5 50%,
+    #d1dfbd
+  );
+  --appearance-card: #fbf8e5;
+  --appearance-shadow: 0 3px 11px #48624720;
+  --appearance-heading: Georgia, serif;
+  --appearance-radius: 14px;
+}
+[data-theme="themes--garden"] .dashboard-progress-card {
+  background:
+    url("./botanical.png") right 14px bottom 6px / auto 95% no-repeat,
+    linear-gradient(96deg, #f0f2d8, #d8e3be);
+  padding-right: 108px;
+}
+[data-theme="themes--garden"] .dashboard-graph-card {
+  border-radius: 24px 24px 6px 6px;
+}
+/* Material edges occupy card padding. The text and plot keep their own opaque surface. */
+:is(
+    [data-theme="themes--paper"],
+    [data-theme="themes--book"],
+    [data-theme="themes--console"],
+    [data-theme="themes--polar"],
+    [data-theme="themes--city"],
+    [data-theme="themes--film"],
+    [data-theme="themes--garden"]
+  )
+  .dashboard-card {
+  position: relative;
+}
+:is(
+    [data-theme="themes--paper"],
+    [data-theme="themes--book"],
+    [data-theme="themes--console"],
+    [data-theme="themes--polar"],
+    [data-theme="themes--city"],
+    [data-theme="themes--film"],
+    [data-theme="themes--garden"]
+  )
+  .dashboard-card::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+[data-theme="themes--paper"] .dashboard-card::before {
+  inset: auto 0 0;
+  height: 9px;
+  background:
+    url("./paper-grain.png") center / 280px auto,
+    #cbb489;
+  clip-path: polygon(
+    0 20%,
+    4% 55%,
+    9% 30%,
+    17% 62%,
+    23% 45%,
+    31% 67%,
+    39% 28%,
+    47% 52%,
+    55% 36%,
+    67% 60%,
+    76% 22%,
+    85% 53%,
+    93% 30%,
+    100% 48%,
+    100% 100%,
+    0 100%
+  );
+}
+[data-theme="themes--book"] .dashboard-card::before {
+  inset: 0 auto 0 0;
+  width: 9px;
+  background:
+    repeating-linear-gradient(32deg, transparent 0 3px, #e7b58a42 3px 4px),
+    repeating-linear-gradient(122deg, transparent 0 3px, #2c132c59 3px 4px),
+    linear-gradient(90deg, #53243a 70%, #ab8956 70%);
+}
+[data-theme="themes--console"] .dashboard-card::before {
+  inset: 0 0 auto;
+  height: 10px;
+  border-radius: 3px 3px 0 0;
+  background:
+    radial-gradient(
+      circle at 6px 5px,
+      #19120e 0 1px,
+      #967b63 1.5px 2px,
+      transparent 2.5px
+    ),
+    radial-gradient(
+      circle at calc(100% - 6px) 5px,
+      #19120e 0 1px,
+      #967b63 1.5px 2px,
+      transparent 2.5px
+    ),
+    url("./metal-grain.png") center / 250px 90px,
+    linear-gradient(#826d59, #41382e);
+}
+[data-theme="themes--polar"] .dashboard-card::before {
+  inset: 0 0 auto;
+  height: 13px;
+  border-radius: 15px 15px 0 0;
+  background:
+    url("./ice-cracks.png") center 43% / 100% 190px,
+    linear-gradient(95deg, #37719c, #444b82 55%, #795288);
+  mask-image: linear-gradient(black 40%, transparent);
+}
+[data-theme="themes--city"] .dashboard-card::before {
+  inset: 0 auto 0 -7px;
+  width: 7px;
+  background:
+    url("./paper-grain.png") center / 100px 86px,
+    repeating-linear-gradient(
+      154deg,
+      transparent 0 33px,
+      #dce1d6 34px 35px,
+      transparent 36px 83px
+    );
+}
+[data-theme="themes--film"] .dashboard-card::before {
+  inset: 0 0 auto;
+  height: 9px;
+  border-radius: 5px 5px 0 0;
+  background:
+    repeating-linear-gradient(
+      94deg,
+      transparent 0 73px,
+      #f5bba074 74px,
+      transparent 75px 132px
+    ),
+    repeating-linear-gradient(
+        90deg,
+        #251a26 0 12px,
+        #d7ae9d 12px 18px,
+        #251a26 18px 28px
+      )
+      left center / 100% 4px no-repeat,
+    linear-gradient(90deg, #573947, #966250 85%, #5e354a);
+}
+[data-theme="themes--film"] .dashboard-graph-card {
+  border-top: 1px solid var(--line);
+  background: var(--appearance-card);
+}
+[data-theme="themes--garden"] .dashboard-card::before {
+  inset: auto 16px 4px;
+  height: 3px;
+  background: repeating-linear-gradient(
+    110deg,
+    #859975 0 5px,
+    transparent 5px 10px
+  );
+}
+@media (min-width: 1280px) {
+  :is(
+      [data-theme="themes--book"],
+      [data-theme="print"],
+      [data-theme="themes--film"],
+      [data-theme="themes--city"]
+    )
+    .project-dashboard {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    align-items: start;
+  }
+  :is(
+      [data-theme="themes--book"],
+      [data-theme="print"],
+      [data-theme="themes--film"]
+    )
+    .dashboard-queue-card,
+  [data-theme="themes--city"] .dashboard-progress-card,
+  [data-theme] .dashboard-empty {
+    grid-column: 1 / -1;
+  }
+  [data-theme="themes--city"] .project-dashboard {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+  [data-theme="themes--city"] .dashboard-queue-card {
+    container-type: inline-size;
+  }
+  @container (max-width: 480px) {
+    [data-theme="themes--city"] .dashboard-queue-card .parallel-queue-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    [data-theme="themes--city"] .dashboard-queue-card .parallel-queue-title {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+}

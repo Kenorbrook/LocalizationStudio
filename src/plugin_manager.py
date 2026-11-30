@@ -81,7 +81,7 @@ class PluginManager:
         seeds = seed_root("hermes").parent
         if seeds.is_dir():
             for source in seeds.iterdir():
-                if (source / "plugin.json").is_file():
+                if source.name != "themes" and (source / "plugin.json").is_file():
                     key = identity(source.name)
                     if not (self.root / key / "active.json").exists():
                         self._seed(source)
@@ -269,6 +269,8 @@ class PluginManager:
                 or safe_path(name) not in entry["files"]
             ):
                 raise ValueError("Ресурс плагина не найден")
+            if Path(name).suffix in {".png", ".webp", ".woff2"}:
+                return guard(entry["root"] / name).read_bytes()
             if Path(name).suffix not in {".js", ".css"}:
                 raise ValueError("Недопустимый ресурс интерфейса")
             return guard(entry["root"] / name).read_text(encoding="utf-8")
@@ -382,6 +384,18 @@ class PluginManager:
                     self.updates[key] = {"phase": "error", "message": str(error)}
 
         threading.Thread(target=run, daemon=True).start()
+
+    def download_themes(self):
+        from plugin_updates import latest, download
+        from tempfile import TemporaryDirectory
+
+        offer = latest("themes", "0.0.0")
+        if offer["phase"] != "available":
+            raise ValueError("Пакет тем пока недоступен")
+        with TemporaryDirectory() as folder:
+            target = Path(folder) / "themes.zip"
+            download(offer, target)
+            self.install(target, expected="themes", expected_version=offer["version"])
 
     def check_update(self, key):
         def action():

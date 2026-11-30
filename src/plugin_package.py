@@ -96,6 +96,21 @@ def manifest(value):
         not value["ui"].endswith(".js") or "ui" not in value["permissions"]
     ):
         raise ValueError("Некорректная точка входа интерфейса")
+    seen = set()
+    for theme in value.get("themes", []):
+        key = identity(theme["id"])
+        if (
+            "--" in key
+            or not re.fullmatch(r"[a-zA-Z0-9_./-]+", theme["css"])
+            or "theme" not in value["permissions"]
+            or key in seen
+            or not isinstance(theme["name"], str)
+            or not theme["name"].strip()
+            or not safe_path(theme["css"]).endswith(".css")
+            or ("files" in value and theme["css"] not in value["files"])
+        ):
+            raise ValueError("Некорректная тема в пакете")
+        seen.add(key)
     return value
 
 

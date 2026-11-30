@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import time
+import threading
 import uuid
 from pathlib import Path
 
@@ -21,6 +22,14 @@ def main():
     process = None
     try:
         store = Store(fixture / "test.sqlite3")
+        from plugin_manager import PluginManager
+        from package_plugin import package
+
+        package(ROOT / "plugins/themes", fixture)
+        store.launch_lock = threading.RLock()
+        manager = PluginManager(store)
+        manager.install(next(fixture.glob("plugin-themes-*.zip")))
+        manager.dispose()
         store.project(str(fixture))
         other = fixture / "Second"
         other.mkdir()

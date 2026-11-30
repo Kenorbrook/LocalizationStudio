@@ -57,7 +57,17 @@ const pluginsUi = (() => {
     dialog.addEventListener("close", () => dialog.remove(), { once: true });
     dialog.showModal();
   });
-  toolbar.append(search, category, addPackage);
+  const themes = element("button", "Скачать официальные темы");
+  themes.onclick = guard(async () => {
+    themes.disabled = true;
+    try {
+      await window.pywebview.api.download_official_themes();
+      await refresh();
+    } finally {
+      themes.disabled = false;
+    }
+  });
+  toolbar.append(search, category, themes, addPackage);
   const filters = element("div", undefined, "plugin-filters");
   filters.setAttribute("role", "group");
   filters.setAttribute("aria-label", "Фильтр плагинов");
@@ -176,6 +186,11 @@ const pluginsUi = (() => {
     configure.dataset.pluginConfigure = item.id;
     configure.onclick = guard(async () => {
       const current = items.find((x) => x.id === item.id);
+      if (current.themes?.length && !current.ui_url) {
+        openAppSettings();
+        $("appTheme").focus();
+        return;
+      }
       const adapter = adapters.get(item.id) || {
         install: () => pluginHost.action(item.id, "install"),
         configure: () => pluginHost.action(item.id, "configure"),
@@ -265,7 +280,10 @@ const pluginsUi = (() => {
         !item.installed && !item.busy ? "Установить" : "Настроить",
       );
       node.configure.disabled =
-        pending.has(item.id) || (!adapters.has(item.id) && !item.ui_url);
+        pending.has(item.id) ||
+        (!adapters.has(item.id) &&
+          !item.ui_url &&
+          !(item.enabled && item.themes?.length));
       node.configure.classList.toggle("primary", !item.installed && !item.busy);
       node.stop.hidden = !item.busy;
       setText(
@@ -352,6 +370,7 @@ const pluginsUi = (() => {
         rows.delete(identity);
       }
     renderList();
+    themes.hidden = items.some((item) => item.id === "themes");
     studioLifecycle.notify("pluginsChanged", { plugins: items });
   }
   async function refresh() {

@@ -2,7 +2,7 @@
 
 import webbrowser
 
-from appearance import write_theme
+from appearance import available, write_theme
 from close_behavior import CloseApi
 from version import REPOSITORY
 
@@ -29,6 +29,8 @@ class DesktopApi(CloseApi):
 
     def set_app_theme(self, theme):
         with self._controller.lock:
+            if theme not in available(self._manager):
+                raise ValueError("Тема недоступна")
             return write_theme(self._controller.store.path, theme)
 
     def gguf_state(self):
@@ -216,6 +218,10 @@ class DesktopApi(CloseApi):
 
     def plugin_call(self, identity, command, args):
         return self._manager.call(identity, command, args)
+
+    def download_official_themes(self):
+        self._manager.download_themes()
+        return self.get_plugins()
 
     def check_plugin_updates(self, identity):
         self._manager.check_update(identity)

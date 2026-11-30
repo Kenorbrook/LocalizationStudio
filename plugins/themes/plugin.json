@@ -1,0 +1,54 @@
+{
+  "id": "themes",
+  "name": "Темы Localization Studio",
+  "version": "1.0.0",
+  "api_version": 1,
+  "min_app_version": "0.9.0",
+  "category": "Оформление",
+  "description": "Восемь официальных тем приложения",
+  "permissions": [
+    "theme"
+  ],
+  "themes": [
+    {
+      "id": "studio",
+      "name": "Классическая",
+      "css": "ui/themes.css"
+    },
+    {
+      "id": "paper",
+      "name": "Бумажная мастерская",
+      "css": "ui/themes.css"
+    },
+    {
+      "id": "book",
+      "name": "Книжный разворот",
+      "css": "ui/themes.css"
+    },
+    {
+      "id": "console",
+      "name": "Пульт звукорежиссёра",
+      "css": "ui/themes.css"
+    },
+    {
+      "id": "polar",
+      "name": "Полярная станция",
+      "css": "ui/themes.css"
+    },
+    {
+      "id": "city",
+      "name": "Городская навигация",
+      "css": "ui/themes.css"
+    },
+    {
+      "id": "film",
+      "name": "Ночной монтаж",
+      "css": "ui/themes.css"
+    },
+    {
+      "id": "garden",
+      "name": "Садовый каталог",
+      "css": "ui/themes.css"
+    }
+  ]
+}

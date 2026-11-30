@@ -84,8 +84,11 @@ void (async () => {
     );
     ggufDialog.close();
     const appearance = $("appTheme");
+    check(appearance.value === "print" && appearance.options.length === 1, "default print without enabled packs");
+    await window.pywebview.api.set_plugin_enabled("themes", true);
+    await pluginsUi.refresh();
     check(
-      updatesDialog.contains(appearance) && appearance.value === "studio" &&
+      updatesDialog.contains(appearance) && appearance.value === "print" &&
         appearance.options.length === 9,
       "app settings offer eight themes and classic",
     );
@@ -122,7 +125,7 @@ void (async () => {
           [...document.querySelectorAll(".dashboard-segment")].every(
             (segment) => {
               const fill = getComputedStyle(segment).backgroundImage;
-              return option.value === "console"
+              return option.value === "themes--console"
                 ? fill.startsWith("repeating-linear-gradient(")
                 : fill === "none";
             },
@@ -130,14 +133,14 @@ void (async () => {
         "dashboard surfaces stay clear and chart bars match the theme: " + option.value,
       );
       const edge = getComputedStyle(cards[0], "::before");
-      if (["studio", "print"].includes(option.value))
+      if (["themes--studio", "print"].includes(option.value))
         check(edge.content === "none", "clean card edge: " + option.value);
       else
         check(edge.content !== "none" && edge.backgroundImage !== "none" &&
           edge.pointerEvents === "none" &&
           (parseFloat(edge.height) <= 16 || parseFloat(edge.width) <= 16),
           "visible material stays in card margin: " + option.value);
-      if (option.value === "polar")
+      if (option.value === "themes--polar")
         check(canvas.backgroundImage.includes("ice-cracks.png") && canvas.backgroundAttachment.startsWith("fixed"), "polar fractures span the viewport");
     }
     check(signatures.size === 9, "nine distinct canvas treatments");
@@ -146,29 +149,35 @@ void (async () => {
         .backgroundImage.includes("botanical.png"),
       "garden illustration sits above the clean card surface",
     );
-    appearance.value = "city";
+    appearance.value = "themes--city";
     await appearance.onchange();
     const cityCard = document.querySelector(".dashboard-queue-card");
     const cityTitle = cityCard.querySelector(".parallel-queue-title");
     if (cityCard.clientWidth < 480 && innerWidth >= 1280)
       check(cityTitle.clientWidth >= 160, "compact city queue gives the title its own row");
-    appearance.value = "garden";
+    appearance.value = "themes--garden";
     await appearance.onchange();
 
     const savedPage = await fetch("/").then((response) => response.text());
     check(
-      savedPage.includes('data-theme="garden"'),
+      savedPage.includes('data-theme="themes--garden"'),
       "next window restores saved theme before rendering",
     );
     for (const name of ["paper-grain", "metal-grain", "ice-cracks", "botanical"]) {
-      const response = await fetch("/" + name + ".png");
+      const response = await fetch(new URL(name + ".png", $("activeThemeCss").href));
       check(
         response.ok && response.headers.get("Content-Type") === "image/png" &&
           (await response.blob()).size > 1000,
         "packaged theme artwork: " + name,
       );
     }
-    appearance.value = "studio";
+    await window.pywebview.api.set_plugin_enabled("themes", false);
+    await pluginsUi.refresh();
+    check(appearance.value === "print" && appearance.options.length === 1 && !$("activeThemeCss"), "disabled theme pack removed");
+    await window.pywebview.api.set_plugin_enabled("themes", true);
+    await pluginsUi.refresh();
+    check(appearance.value === "themes--garden", "restore selected theme on re-enable");
+    appearance.value = "themes--studio";
     await appearance.onchange();
     updatesDialog.close();
     const latestBar = bars[bars.length - 1];

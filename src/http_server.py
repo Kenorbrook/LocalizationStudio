@@ -3,7 +3,9 @@
 import json, secrets, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
-from appearance import read_theme
+from html import escape
+from pathlib import Path
+from appearance import available, read_theme
 from core import UI_ROOT, dump
 from read_routes import read_request, UnknownRoute
 from commands import dispatch
@@ -66,11 +68,23 @@ def serve(store, port, open_browser, ready=None, inspection=None, plugins=None):
                 url = urlparse(self.path)
                 q = {k: v[0] for k, v in parse_qs(url.query).items()}
                 if url.path == "/":
+                    preferred = read_theme(store.path)
+                    styles = available(plugins)
+                    selected = preferred if preferred in styles else "print"
                     html = (
                         (UI_ROOT / "index.html")
                         .read_text(encoding="utf-8")
                         .replace("__TOKEN__", token)
-                        .replace("__THEME__", read_theme(store.path))
+                        .replace("__THEME__", selected)
+                        .replace("__PREFERRED__", preferred)
+                        .replace(
+                            "<!-- theme stylesheet -->",
+                            (
+                                f'<link id="activeThemeCss" rel="stylesheet" href="{escape(styles[selected])}">'
+                                if styles[selected]
+                                else ""
+                            ),
+                        )
                     )
                     return self.respond(html, kind="text/html; charset=utf-8")
                 if plugins and url.path.startswith("/plugins/"):
@@ -80,6 +94,11 @@ def serve(store, port, open_browser, ready=None, inspection=None, plugins=None):
                         if name.endswith(".css")
                         else "text/javascript; charset=utf-8"
                     )
+                    kind = {
+                        ".png": "image/png",
+                        ".webp": "image/webp",
+                        ".woff2": "font/woff2",
+                    }.get(Path(name).suffix, kind)
                     return self.respond(plugins.asset(key, generation, name), kind=kind)
                 resource = UI_RESOURCES.get(url.path)
                 if resource:
