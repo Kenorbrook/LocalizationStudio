@@ -90,9 +90,14 @@ void (async () => {
             (style.backgroundColor.startsWith("rgb(") || style.backgroundImage.includes("gradient("));
         }) &&
           [...document.querySelectorAll(".dashboard-segment")].every(
-            (segment) => getComputedStyle(segment).backgroundImage === "none",
+            (segment) => {
+              const fill = getComputedStyle(segment).backgroundImage;
+              return option.value === "console"
+                ? fill.startsWith("repeating-linear-gradient(")
+                : fill === "none";
+            },
           ),
-        "dashboard surfaces and chart bars stay clear: " + option.value,
+        "dashboard surfaces stay clear and chart bars match the theme: " + option.value,
       );
       if (option.value === "polar")
         check(canvas.backgroundImage.includes("ice-cracks.png") && canvas.backgroundAttachment.startsWith("fixed"), "polar fractures span the viewport");

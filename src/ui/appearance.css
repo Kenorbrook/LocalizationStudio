@@ -201,6 +201,13 @@ html[data-theme="console"] {
 [data-theme="console"] .dashboard-graph {
   height: 95px;
 }
+[data-theme="console"] .dashboard-segment {
+  background-image: repeating-linear-gradient(
+    0deg,
+    #1f150b 0 2px,
+    transparent 2px 8px
+  );
+}
 html[data-theme="polar"] {
   --bg: #101a34;
   --panel: #222f57;
