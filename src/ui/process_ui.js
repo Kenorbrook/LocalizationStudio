@@ -767,7 +767,14 @@ studioLifecycle.register("refresh", "chainRefresh", () => {
     .sort((a, b) => a.id - b.id);
   const signature = JSON.stringify([
     studioState.project,
-    jobs.map((j) => [j.id, j.state, j.done, j.total, j.settings]),
+    jobs.map((j) => [
+      j.id,
+      j.state,
+      j.done,
+      j.total,
+      j.settings,
+      jobPresentation(j).label,
+    ]),
   ]);
   if (signature === chainVersion) return;
   chainVersion = signature;
@@ -780,7 +787,7 @@ studioLifecycle.register("refresh", "chainRefresh", () => {
       card = element("div", undefined, "error queue-chain-row"),
       title = element(
         "strong",
-        `${i + 1}. ${s._retry_origin ? "Повтор ошибок" : "Основная очередь"} · №${j.id} · ${jobLabels[j.state] || j.state}`,
+        `${i + 1}. ${s._retry_origin ? "Повтор ошибок" : "Основная очередь"} · №${j.id} · ${jobPresentation(j).label}`,
       ),
       description = element(
         "div",

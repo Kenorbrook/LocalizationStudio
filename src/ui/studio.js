@@ -17,6 +17,22 @@ const jobLabels = {
   waiting: "Ожидает",
   held: "Ожидает продолжения",
 };
+function jobPresentation(job) {
+  // Older and current GGUF workers publish warm-up in the diagnostic field.
+  const warming =
+    job.provider === "local" &&
+    /^Загружается локальная модель «[^\n]+»…$/u.test(job.error || "");
+  const running = job.state === "running";
+  return {
+    label:
+      running && warming
+        ? "Загрузка модели"
+        : running && job.retry_at
+          ? "Ожидание API"
+          : jobLabels[job.state] || job.state,
+    error: warming ? "" : job.error || "",
+  };
+}
 function toast(message) {
   $("toast").textContent = message;
   $("toast").style.display = "block";
@@ -232,14 +248,8 @@ async function refreshState(initial = false) {
     studioState.snapshot.jobs.find((j) => j.state === "held") ||
     studioState.snapshot.jobs.find((j) => j.state !== "waiting") ||
     null;
-  setText(
-    "jobState",
-    studioState.job
-      ? studioState.job.state === "running" && studioState.job.retry_at
-        ? "Ожидание API"
-        : jobLabels[studioState.job.state] || "Задача"
-      : "Нет задачи",
-  );
+  const status = studioState.job && jobPresentation(studioState.job);
+  setText("jobState", status?.label || "Нет задачи");
   setText("taskStage", stageTitles[studioState.job?.stage] || "Перевод");
   $("progress").max = studioState.job?.total || 1;
   $("progress").value = studioState.job?.done || 0;
@@ -258,7 +268,7 @@ async function refreshState(initial = false) {
     if (job?.state === "running" && job.rate)
       progress.append(element("span", job.rate.toFixed(1) + " строк/мин"));
   }
-  $("progressError").hidden = !job?.error;
+  $("progressError").hidden = !status?.error;
   const retryIn =
     job?.state === "running" && job.retry_at
       ? Math.max(0, Math.ceil(job.retry_at - Date.now() / 1000))
@@ -266,7 +276,7 @@ async function refreshState(initial = false) {
   setText(
     "progressError",
     retryIn === null
-      ? job?.error || ""
+      ? status?.error || ""
       : `${job.error} · повтор через ${retryIn} с`,
   );
   $("pause").disabled = !studioState.job || studioState.job.state !== "running";

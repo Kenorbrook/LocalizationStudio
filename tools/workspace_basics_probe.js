@@ -99,6 +99,14 @@ void (async () => {
           ),
         "dashboard surfaces stay clear and chart bars match the theme: " + option.value,
       );
+      const edge = getComputedStyle(cards[0], "::before");
+      if (["studio", "print"].includes(option.value))
+        check(edge.content === "none", "clean card edge: " + option.value);
+      else
+        check(edge.content !== "none" && edge.backgroundImage !== "none" &&
+          edge.pointerEvents === "none" &&
+          (parseFloat(edge.height) <= 16 || parseFloat(edge.width) <= 16),
+          "visible material stays in card margin: " + option.value);
       if (option.value === "polar")
         check(canvas.backgroundImage.includes("ice-cracks.png") && canvas.backgroundAttachment.startsWith("fixed"), "polar fractures span the viewport");
     }
@@ -462,6 +470,32 @@ void (async () => {
           !$("projects").selectedOptions[0].textContent.includes("⟳"),
         "active project shows a labeled pulse instead of a reload arrow",
       );
+    } finally {
+      request = originalRequest;
+    }
+    let phase = { state: "running", error: "Загружается локальная модель «fixture»…" };
+    request = async (path, body) => {
+      const response = await originalRequest(path, body);
+      if (path.startsWith("state?"))
+        Object.assign(response.jobs[0], phase, { provider: "local", retry_at: 0 });
+      return response;
+    };
+    try {
+      for (const [state, error, expected] of [
+        ["running", phase.error, "Загрузка модели"],
+        ["running", "", "Работает"],
+        ["paused", "Ошибка загрузки llama.cpp", "На паузе"],
+      ]) {
+        phase = { state, error };
+        await refresh(true);
+        const diagnostic = $("compactJobs").querySelector(".compact-job-error");
+        check($("jobState").textContent === expected &&
+          $("compactJobs").textContent.includes(expected) &&
+          document.querySelector(".parallel-queue-row").textContent.includes(expected) &&
+          (state === "paused" ? diagnostic?.textContent === error && !$("progressError").hidden :
+            !diagnostic && $("progressError").hidden),
+          "GGUF status and diagnostics: " + expected);
+      }
     } finally {
       request = originalRequest;
     }

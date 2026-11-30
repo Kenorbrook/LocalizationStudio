@@ -292,16 +292,13 @@
         ...jobs.map((job) => {
           const card = element("button", undefined, "compact-job");
           card.dataset.state = job.state;
-          const status =
-            job.state === "running" && job.retry_at
-              ? "Ожидание API"
-              : jobLabels[job.state];
+          const status = jobPresentation(job);
           card.append(
             element("strong", projectQueues.title(job)),
-            element("span", status + " · " + jobCount(job), "sub"),
+            element("span", status.label + " · " + jobCount(job), "sub"),
           );
-          if (job.error)
-            card.append(element("span", job.error, "compact-job-error"));
+          if (status.error)
+            card.append(element("span", status.error, "compact-job-error"));
           card.onclick = guard(async () => {
             if (studioState.dirty.size)
               throw Error("Сохраните или отмените правки");

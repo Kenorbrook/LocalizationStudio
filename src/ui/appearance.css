@@ -81,12 +81,11 @@ html[data-theme="paper"] {
   --appearance-field: #fff9ec;
   --appearance-button: #eedec0;
   --appearance-header: linear-gradient(105deg, #e4cca3, #f2e5c8 62%, #d6b786);
-  --appearance-rail: #ebddc0;
+  --appearance-rail: url("/paper-grain.png") center / 310px auto, #ebddc0;
   --appearance-canvas:
-    linear-gradient(#f1e3c9d9, #eedfc2e6),
-    url("/paper-grain.png") center / 580px auto,
-    repeating-linear-gradient(0deg, #f4e8d1 0 35px, #b9ad9160 35px 36px),
-    #f4e8d1;
+    url("/paper-grain.png") center / 340px auto,
+    repeating-linear-gradient(0deg, transparent 0 30px, #97876755 30px 31px),
+    linear-gradient(115deg, #d8c59f, #f1e4c7 62%, #e1cca4);
   --appearance-card: linear-gradient(170deg, #fff8e7, #f6e9cd);
   --appearance-shadow: 2px 4px 0 #795b3131, inset 0 -4px 10px #a77c3b35;
   --appearance-heading: Georgia, serif;
@@ -107,7 +106,10 @@ html[data-theme="book"] {
   --accent: #762a44;
   --appearance-field: #fff9ea;
   --appearance-button: #efdfc6;
-  --appearance-header: linear-gradient(100deg, #441c34, #772e4b 60%, #4f2239);
+  --appearance-header:
+    repeating-linear-gradient(32deg, transparent 0 3px, #edb88524 3px 4px),
+    repeating-linear-gradient(122deg, transparent 0 3px, #13081b40 3px 4px),
+    linear-gradient(100deg, #441c34, #772e4b 60%, #4f2239);
   --appearance-rail: linear-gradient(100deg, #e7d1a8, #f6e8ce 93%, #dec69b);
   --appearance-canvas:
     linear-gradient(
@@ -183,12 +185,12 @@ html[data-theme="console"] {
   --appearance-field: #1c1714;
   --appearance-button: #42352d;
   --appearance-header:
-    linear-gradient(180deg, #392b23d9, #211a15ed),
-    url("/metal-grain.png") center / 760px auto, #4e3d32;
+    url("/metal-grain.png") center / 450px 170px,
+    linear-gradient(180deg, #57473a, #2d231d 85%, #705a48);
   --appearance-rail: linear-gradient(90deg, #332a24, #241e1a);
   --appearance-canvas:
-    linear-gradient(145deg, #2d231deb, #211b17f5),
-    url("/metal-grain.png") center / 900px auto, #2b231e;
+    url("/metal-grain.png") center / 640px 220px,
+    linear-gradient(140deg, #4a3d32, #2c241f);
   --appearance-card: linear-gradient(160deg, #40342c, #29221e);
   --appearance-shadow: inset 0 1px #ad8d7865, 0 4px 0 #151210;
   --appearance-heading: Consolas, monospace;
@@ -251,7 +253,10 @@ html[data-theme="city"] {
     #cddae6 0 1px,
     #dfe7ee 1px 26px
   );
-  --appearance-canvas: linear-gradient(145deg, #eef3f1, #dce5ed);
+  --appearance-canvas:
+    repeating-linear-gradient(90deg, transparent 0 63px, #647b901d 63px 64px),
+    repeating-linear-gradient(0deg, transparent 0 63px, #647b901d 63px 64px),
+    linear-gradient(145deg, #eef3f1, #dce5ed);
   --appearance-heading: "Bahnschrift", "Segoe UI", sans-serif;
   --appearance-shadow: 0 3px 0 #b0c3d4;
   --appearance-radius: 3px;
@@ -282,7 +287,14 @@ html[data-theme="film"] {
   --appearance-button: #45304d;
   --appearance-header: linear-gradient(90deg, #211828, #3d2746 67%, #612d57);
   --appearance-rail: linear-gradient(165deg, #271b31, #39223c);
-  --appearance-canvas: radial-gradient(ellipse at 85% 5%, #66365e, #211829 68%);
+  --appearance-canvas:
+    repeating-linear-gradient(
+      91deg,
+      transparent 0 137px,
+      #d796b32e 138px,
+      transparent 140px 247px
+    ),
+    radial-gradient(ellipse at 85% 5%, #764569, #211829 68%);
   --appearance-card: linear-gradient(155deg, #39283f, #2d2133);
   --appearance-shadow: 0 6px 18px #170d1d5c;
   --appearance-heading: "Bahnschrift", "Segoe UI", sans-serif;
@@ -290,26 +302,6 @@ html[data-theme="film"] {
 }
 [data-theme="film"] .dashboard-progress-card {
   background: linear-gradient(110deg, #4d2e54, #2d2035);
-}
-[data-theme="film"] .dashboard-graph-card {
-  border-top: 8px solid transparent;
-  background:
-    repeating-linear-gradient(
-        90deg,
-        #120e1a 0 14px,
-        #a178ad 14px 20px,
-        #120e1a 20px 28px
-      )
-      border-box,
-    var(--panel);
-  background-size:
-    100% 8px,
-    auto;
-  background-position:
-    top left,
-    center;
-  background-repeat: no-repeat;
-  background-origin: border-box, padding-box;
 }
 html[data-theme="garden"] {
   --bg: #e7e7cf;
@@ -321,7 +313,10 @@ html[data-theme="garden"] {
   --appearance-field: #fffbea;
   --appearance-button: #e4e9cf;
   --appearance-header: linear-gradient(104deg, #d0ddae, #f4e9ce 63%, #e9c5b6);
-  --appearance-rail: linear-gradient(165deg, #e5ebd2, #c6d6b4);
+  --appearance-rail:
+    repeating-linear-gradient(5deg, transparent 0 4px, #65774b24 4px 5px),
+    repeating-linear-gradient(94deg, transparent 0 5px, #faf6db61 5px 7px),
+    linear-gradient(165deg, #e5ebd2, #c6d6b4);
   --appearance-canvas: radial-gradient(
     ellipse at 100% 2%,
     #eed3c5,
@@ -341,6 +336,140 @@ html[data-theme="garden"] {
 }
 [data-theme="garden"] .dashboard-graph-card {
   border-radius: 24px 24px 6px 6px;
+}
+/* Material edges occupy card padding. The text and plot keep their own opaque surface. */
+:is(
+    [data-theme="paper"],
+    [data-theme="book"],
+    [data-theme="console"],
+    [data-theme="polar"],
+    [data-theme="city"],
+    [data-theme="film"],
+    [data-theme="garden"]
+  )
+  .dashboard-card {
+  position: relative;
+}
+:is(
+    [data-theme="paper"],
+    [data-theme="book"],
+    [data-theme="console"],
+    [data-theme="polar"],
+    [data-theme="city"],
+    [data-theme="film"],
+    [data-theme="garden"]
+  )
+  .dashboard-card::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+[data-theme="paper"] .dashboard-card::before {
+  inset: auto 0 0;
+  height: 9px;
+  background:
+    url("/paper-grain.png") center / 280px auto,
+    #cbb489;
+  clip-path: polygon(
+    0 20%,
+    4% 55%,
+    9% 30%,
+    17% 62%,
+    23% 45%,
+    31% 67%,
+    39% 28%,
+    47% 52%,
+    55% 36%,
+    67% 60%,
+    76% 22%,
+    85% 53%,
+    93% 30%,
+    100% 48%,
+    100% 100%,
+    0 100%
+  );
+}
+[data-theme="book"] .dashboard-card::before {
+  inset: 0 auto 0 0;
+  width: 9px;
+  background:
+    repeating-linear-gradient(32deg, transparent 0 3px, #e7b58a42 3px 4px),
+    repeating-linear-gradient(122deg, transparent 0 3px, #2c132c59 3px 4px),
+    linear-gradient(90deg, #53243a 70%, #ab8956 70%);
+}
+[data-theme="console"] .dashboard-card::before {
+  inset: 0 0 auto;
+  height: 10px;
+  border-radius: 3px 3px 0 0;
+  background:
+    radial-gradient(
+      circle at 6px 5px,
+      #19120e 0 1px,
+      #967b63 1.5px 2px,
+      transparent 2.5px
+    ),
+    radial-gradient(
+      circle at calc(100% - 6px) 5px,
+      #19120e 0 1px,
+      #967b63 1.5px 2px,
+      transparent 2.5px
+    ),
+    url("/metal-grain.png") center / 250px 90px,
+    linear-gradient(#826d59, #41382e);
+}
+[data-theme="polar"] .dashboard-card::before {
+  inset: 0 0 auto;
+  height: 13px;
+  border-radius: 15px 15px 0 0;
+  background:
+    url("/ice-cracks.png") center 43% / 100% 190px,
+    linear-gradient(95deg, #37719c, #444b82 55%, #795288);
+  mask-image: linear-gradient(black 40%, transparent);
+}
+[data-theme="city"] .dashboard-card::before {
+  inset: 0 auto 0 -7px;
+  width: 7px;
+  background:
+    url("/paper-grain.png") center / 100px 86px,
+    repeating-linear-gradient(
+      154deg,
+      transparent 0 33px,
+      #dce1d6 34px 35px,
+      transparent 36px 83px
+    );
+}
+[data-theme="film"] .dashboard-card::before {
+  inset: 0 0 auto;
+  height: 9px;
+  border-radius: 5px 5px 0 0;
+  background:
+    repeating-linear-gradient(
+      94deg,
+      transparent 0 73px,
+      #f5bba074 74px,
+      transparent 75px 132px
+    ),
+    repeating-linear-gradient(
+        90deg,
+        #251a26 0 12px,
+        #d7ae9d 12px 18px,
+        #251a26 18px 28px
+      )
+      left center / 100% 4px no-repeat,
+    linear-gradient(90deg, #573947, #966250 85%, #5e354a);
+}
+[data-theme="film"] .dashboard-graph-card {
+  border-top: 1px solid var(--line);
+  background: var(--appearance-card);
+}
+[data-theme="garden"] .dashboard-card::before {
+  inset: auto 16px 4px;
+  height: 3px;
+  background: repeating-linear-gradient(
+    110deg,
+    #859975 0 5px,
+    transparent 5px 10px
+  );
 }
 @media (min-width: 1280px) {
   :is(

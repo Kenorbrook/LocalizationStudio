@@ -325,13 +325,10 @@ const projectQueues = (() => {
           studioState.selectedJobs.set(studioState.project, job.id);
           await refresh();
         });
+        const status = jobPresentation(job);
         const detail = element(
           "span",
-          (job.state === "running" && job.retry_at
-            ? "Ожидание API"
-            : jobLabels[job.state]) +
-            " · " +
-            jobCount(job),
+          status.label + " · " + jobCount(job),
           "sub",
         );
         const controls = element("div", undefined, "queue-row-controls");
@@ -341,8 +338,8 @@ const projectQueues = (() => {
           undefined,
           "queue-row-diagnostics sub",
         );
-        if (job.error)
-          diagnostics.append(element("span", job.error, "queue-diagnostic"));
+        if (status.error)
+          diagnostics.append(element("span", status.error, "queue-diagnostic"));
         if (parameters.run_lines || parameters.run_minutes) {
           const limit = job.run_started
             ? describeRunProgress(job).text
