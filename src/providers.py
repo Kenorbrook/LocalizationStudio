@@ -128,7 +128,11 @@ def secret(project, value=None):
 
 
 def json_request(url, data=None, headers=None, local=False):
-    local_chat = local and data is not None and urlparse(url).path == "/api/chat"
+    local_chat = (
+        local
+        and data is not None
+        and urlparse(url).path in {"/api/chat", "/v1/chat/completions"}
+    )
     req = urllib.request.Request(
         url,
         None if data is None else dump(data).encode(),
@@ -146,12 +150,7 @@ def json_request(url, data=None, headers=None, local=False):
         ) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        if (
-            local
-            and data is not None
-            and urlparse(url).path == "/api/chat"
-            and e.code == 500
-        ):
+        if local and data is not None and local_chat and e.code == 500:
             # Only classify a bounded local error; never echo provider response bodies.
             try:
                 payload = json.loads(e.read(8192).decode("utf-8", errors="replace"))
@@ -220,7 +219,10 @@ def json_request(url, data=None, headers=None, local=False):
         ) from None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         if local_chat:
-            if local_service_available(url):
+            if local_service_available(url) or (
+                urlparse(url).path == "/v1/chat/completions"
+                and _gguf_ready(url, headers)
+            ):
                 reason = getattr(e, "reason", e)
                 detail = (
                     f"Ответ локальной модели не получен за {LOCAL_CHAT_TIMEOUT} с"
@@ -229,7 +231,15 @@ def json_request(url, data=None, headers=None, local=False):
                 )
                 raise LocalInferenceError(
                     detail
-                    + ". Ollama доступна; готовый ответ на этот запрос не получен."
+                    + (
+                        ". Ollama доступна; готовый ответ на этот запрос не получен."
+                        if urlparse(url).path == "/api/chat"
+                        else ". llama.cpp доступна; готовый ответ на этот запрос не получен."
+                    )
+                ) from None
+            if urlparse(url).path == "/v1/chat/completions":
+                raise ServiceUnavailable(
+                    "llama.cpp недоступна. Запустите GGUF-модель и продолжите очередь."
                 ) from None
             raise ServiceUnavailable(
                 "Ollama недоступна на 127.0.0.1:11434: не отвечает проверка сервиса. Очередь сохранена на паузе; после восстановления связи нажмите «Продолжить»."
@@ -245,6 +255,16 @@ def json_request(url, data=None, headers=None, local=False):
         raise ServiceUnavailable(
             "Нет связи с моделью. Прогресс сохранён; можно продолжить"
         ) from None
+
+
+def _gguf_ready(url, headers):
+    try:
+        health_url = url.rsplit("/v1/chat/completions", 1)[0] + "/health"
+        return (
+            json_request(health_url, headers=headers, local=True).get("status") == "ok"
+        )
+    except ServiceUnavailable:
+        return False
 
 
 def models():
@@ -282,7 +302,21 @@ class Provider:
             raise ServiceUnavailable(
                 "Правила проекта и резерв ответа не помещаются в контекст; увеличьте размер контекста или уменьшите лимит ответа"
             )
-        if kind == "local" and not models()["online"]:
+        self.gguf = kind == "local" and str(settings.get("model", "")).startswith(
+            "gguf:"
+        )
+        if self.gguf:
+            from gguf_runtime import connection
+
+            try:
+                self.gguf_url, self.gguf_headers = connection(
+                    settings.get("_studio_db"),
+                    settings["model"],
+                    int(settings.get("context", 8192)),
+                )
+            except (OSError, ValueError) as error:
+                raise ServiceUnavailable(str(error)) from None
+        if kind == "local" and not self.gguf and not models()["online"]:
             print(
                 "Ожидание Ollama на 127.0.0.1:11434.",
                 flush=True,
@@ -366,7 +400,31 @@ class Provider:
             {"role": "system", "content": prompt},
             {"role": "user", "content": dump({"items": entries})},
         ]
-        if self.kind == "local":
+        if self.kind == "local" and getattr(self, "gguf", False):
+            result = json_request(
+                self.gguf_url + "/v1/chat/completions",
+                {
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": prompt + "\n\n" + dump({"items": entries}),
+                        }
+                    ],
+                    "temperature": self.profile["sampling_options"].get(
+                        "temperature", 0.2
+                    ),
+                    "max_tokens": int(self.settings.get("max_output", 1200)),
+                    "response_format": {"type": "json_object"},
+                    "stream": False,
+                },
+                headers=self.gguf_headers,
+                local=True,
+            )
+            choice = result["choices"][0]
+            if choice.get("finish_reason") in {"length", "max_tokens"}:
+                raise OutputTruncated("Модель достигла лимита ответа")
+            text = choice["message"]["content"]
+        elif self.kind == "local":
             options = {
                 **self.profile["sampling_options"],
                 **self.profile["parameters"],

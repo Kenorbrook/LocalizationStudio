@@ -13,6 +13,9 @@ class DesktopApi(CloseApi):
         self._updates = updates
         self._manager = manager
         self._store = manager.store if manager else hermes.store if hermes else None
+        from gguf_runtime import GgufRuntime
+
+        self._gguf = GgufRuntime(closer.store) if closer else None
         self._hermes = hermes
         from plugin_catalog import PluginCatalog
 
@@ -25,6 +28,33 @@ class DesktopApi(CloseApi):
     def set_app_theme(self, theme):
         with self._controller.lock:
             return write_theme(self._controller.store.path, theme)
+
+    def gguf_state(self):
+        return self._gguf.status()
+
+    def save_gguf(self, values):
+        return self._gguf.save(values)
+
+    def start_gguf(self, identity):
+        return self._gguf.start(identity)
+
+    def stop_gguf(self):
+        return self._gguf.stop()
+
+    def choose_gguf_file(self, runtime=False):
+        from webview import FileDialog
+
+        types = ("llama-server.exe (*.exe)",) if runtime else ("Модель GGUF (*.gguf)",)
+        files = self._controller.window.create_file_dialog(
+            FileDialog.OPEN, allow_multiple=False, file_types=types
+        )
+        return (files if isinstance(files, str) else files[0]) if files else ""
+
+    def open_gguf_log(self):
+        import os
+
+        if self._gguf.log.is_file():
+            os.startfile(self._gguf.log)
 
     def choose_project_folder(self, current=""):
         from pathlib import Path

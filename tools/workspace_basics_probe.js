@@ -53,6 +53,15 @@ void (async () => {
       "hour chart has no spare column and stacks distinct colors matching its legend",
     );
     openAppSettings();
+    check(updatesDialog.contains(ggufOpen), "GGUF settings are in app settings");
+    openGgufModels();
+    await refreshGguf();
+    check(
+      ggufDialog.open && ggufPicker.options[0].text === "Добавить модель" &&
+        ggufStart.disabled && ggufInputs.context.value === "8192",
+      "GGUF settings offer file registration and disable start without a model",
+    );
+    ggufDialog.close();
     const appearance = $("appTheme");
     check(
       updatesDialog.contains(appearance) && appearance.value === "studio" &&

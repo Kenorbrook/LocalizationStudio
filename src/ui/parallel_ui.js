@@ -476,7 +476,13 @@ const projectQueues = (() => {
     );
     renderTuning();
   }
-  executor.onchange = () => renderExecutor();
+  let ggufContexts = {};
+  executor.onchange = () => {
+    const context = ggufContexts[executor.value.replace(/^local:/, "")];
+    if (context && +inputs.context.input.value > context)
+      inputs.context.input.value = context;
+    renderExecutor();
+  };
   function changeSource() {
     const selected = studioState.snapshot.jobs.find(
       (job) => job.id === +source.value,
@@ -597,10 +603,16 @@ const projectQueues = (() => {
       (item) => !item.projects || item.projects.includes(owner),
     );
     mcp = (clients.value?.mcp || []).filter((client) => client.sampling);
+    ggufContexts = local.value?.gguf_context || {};
     executor.replaceChildren(
       option("", "Выберите исполнителя"),
       ...(local.value?.models || []).map((name) =>
-        option("local:" + name, "Ollama · " + name),
+        option(
+          "local:" + name,
+          local.value?.gguf?.[name]
+            ? "GGUF · " + local.value.gguf[name]
+            : "Ollama · " + name,
+        ),
       ),
       ...connections.map((item) =>
         option("api:" + item.id, "API · " + item.name),

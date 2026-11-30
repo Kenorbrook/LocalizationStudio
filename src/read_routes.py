@@ -87,7 +87,15 @@ def connections(store, q, port):
 
 
 def models(store, q, port):
+    from gguf_runtime import catalog
+
     data = available_models()
+    entries = catalog(store.path)
+    data["gguf"] = {identity: profile["name"] for identity, profile in entries.items()}
+    data["gguf_context"] = {
+        identity: profile["context"] for identity, profile in entries.items()
+    }
+    data["models"].extend(entries)
     return data
 
 

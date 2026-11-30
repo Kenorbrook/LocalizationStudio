@@ -126,6 +126,7 @@ def main():
 
     server = servers[0]
     url = f"http://127.0.0.1:{server.server_port}/"
+    desktop_api = DesktopApi(close_controller, updates, manager=plugins)
     window = webview.create_window(
         "Localization Studio",
         url,
@@ -135,7 +136,7 @@ def main():
         hidden=args.hidden,
         focus=not args.hidden,
         background_color="#11171b",
-        js_api=DesktopApi(close_controller, updates, manager=plugins),
+        js_api=desktop_api,
     )
     close_controller.window = window
     inspection.window = window
@@ -225,6 +226,7 @@ def main():
             ),
         )
     finally:
+        desktop_api._gguf.dispose()
         inspection.dispose()
         plugins.dispose()
         updates.dispose()
