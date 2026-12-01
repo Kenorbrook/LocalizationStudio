@@ -676,13 +676,7 @@ const hiddenProjects = element("button", "Открыть архив проект
 hiddenProjects.id = "hiddenProjects";
 document.body.append(archiveMenu);
 async function selectRestoredProject(pid) {
-  studioState.project = pid;
-  studioState.file = studioState.offset = 0;
-  studioState.rows = [];
-  studioState.total = 0;
-  $("rows").replaceChildren();
-  showView("home");
-  await refresh(true);
+  await switchProject(pid);
 }
 hideProject.onclick = guard(async () => {
   if (!studioState.project) throw Error("Нет выбранного проекта");

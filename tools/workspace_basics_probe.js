@@ -35,8 +35,29 @@ void (async () => {
         $("projectSidebar").contains($("newProject")),
       "project home keeps the header clear and open-project beside the picker",
     );
+    const previousRequest = request;
+    let releaseOld;
+    request = async (path, data) => {
+      if (path.startsWith("state?project=1&") && !releaseOld) {
+        const old = await previousRequest(path, data);
+        await new Promise((resolve) => { releaseOld = resolve; });
+        return old;
+      }
+      return previousRequest(path, data);
+    };
+    const delayed = refresh();
+    while (!releaseOld) await new Promise((resolve) => setTimeout(resolve, 10));
     $("projects").value = 2;
-    await $("projects").onchange();
+    const switching = $("projects").onchange();
+    check(document.querySelector(".center").getAttribute("aria-busy") === "true" &&
+      getComputedStyle($("projectDashboard")).visibility === "hidden",
+      "old dashboard is hidden immediately");
+    await switching;
+    releaseOld();
+    await delayed;
+    request = previousRequest;
+    check(studioState.snapshot.project === 2 && !document.querySelector(".center").hasAttribute("aria-busy"),
+      "late previous snapshot cannot replace selected project");
     check(studioState.project === 2, "navigate to paused task");
     check(
       !$("projectDashboard").closest("[hidden]") &&

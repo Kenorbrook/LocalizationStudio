@@ -145,14 +145,31 @@ function jobCount(job) {
     ? `${job.done.toLocaleString("ru-RU")} / ${job.total.toLocaleString("ru-RU")}`
     : "";
 }
+let projectGeneration = 0;
+async function switchProject(id, name) {
+  ++projectGeneration;
+  document.body.dataset.switchingProject = "yes";
+  center.dataset.loadingProject = name || "Загрузка проекта…";
+  center.setAttribute("aria-busy", "true");
+  studioLifecycle.notify("projectNavigation");
+  studioState.project = id;
+  studioState.file = studioState.offset = 0;
+  studioState.rows = [];
+  studioState.total = 0;
+  $("rows").replaceChildren();
+  await refresh(true);
+}
 async function refreshState(initial = false) {
-  studioState.snapshot = await request(
+  const generation = projectGeneration;
+  const snapshot = await request(
     "state?project=" +
       studioState.project +
       "&editing=" +
       (studioState.dirty.size ? 1 : 0),
   );
-  studioState.project = studioState.snapshot.project || 0;
+  if (generation !== projectGeneration) return;
+  studioState.snapshot = snapshot;
+  studioState.project = snapshot.project || 0;
   showActivity();
   const pv = JSON.stringify([
     studioState.project,
@@ -180,6 +197,7 @@ async function refreshState(initial = false) {
   if (!studioState.file && studioState.snapshot.files.length) {
     studioState.file = studioState.snapshot.files[0].id;
     await loadRows();
+    if (generation !== projectGeneration) return;
   }
   const fv = JSON.stringify([studioState.file, studioState.snapshot.files]);
   if (fv !== fileVersion) {
@@ -284,9 +302,16 @@ async function refreshState(initial = false) {
   $("cancel").disabled =
     !studioState.job ||
     !["running", "paused", "queued"].includes(studioState.job.state);
+  if (document.body.dataset.switchingProject) {
+    updateProjectScreen();
+    studioLifecycle.notify("navigate", { mode: studioState.viewMode });
+    delete document.body.dataset.switchingProject;
+    center.removeAttribute("aria-busy");
+  }
   const r = studioState.job?.current
     ? await request("current?id=" + studioState.job.current)
     : null;
+  if (generation !== projectGeneration) return;
   const partial =
     studioState.job &&
     ["running", "paused"].includes(studioState.job.state) &&
@@ -344,6 +369,7 @@ async function refreshState(initial = false) {
   const log = studioState.job
     ? await request("job-log?id=" + studioState.job.id)
     : { text: "" };
+  if (generation !== projectGeneration) return;
   const panel = $("jobLog");
   if (panel.textContent !== log.text) {
     const follow =
@@ -634,16 +660,12 @@ $("activeProjectJob").onclick = guard(async () => {
 });
 $("openProject").onclick = guard(async () => {
   if (studioState.dirty.size) throw Error("Сохраните или отмените правки");
-  studioLifecycle.notify("projectNavigation");
   let r = await request("project", {
     root: $("rootPath").value,
     scan: $("scan").checked,
   });
-  studioState.project = r.project.id;
-  studioState.file = 0;
-  studioState.offset = 0;
   $("projectDialog").close();
-  await refresh(true);
+  await switchProject(r.project.id, r.project.name);
   if (r.status === "existing") {
     toast("Проект уже добавлен");
     return;
@@ -664,11 +686,8 @@ $("projects").onchange = guard(async () => {
     toast("Сохраните правки перед сменой проекта");
     return;
   }
-  studioLifecycle.notify("projectNavigation");
-  studioState.project = +$("projects").value;
-  studioState.file = 0;
-  studioState.offset = 0;
-  await refresh(true);
+  const picker = $("projects");
+  await switchProject(+picker.value, picker.selectedOptions[0]?.textContent);
 });
 $("importButton").onclick = () => {
   if (!studioState.project) return toast("Сначала откройте проект");
@@ -853,8 +872,11 @@ window.addEventListener(
   }),
 );
 async function refresh(initial = false) {
+  const generation = projectGeneration;
   const previousProject = studioState.project;
+  initial ||= document.body.dataset.switchingProject === "yes";
   await refreshState(initial);
+  if (generation !== projectGeneration) return;
   await studioLifecycle.refresh({ initial, previousProject });
 }
 function renderRows(data, quiet = false) {

@@ -1083,3 +1083,15 @@ body #toast {
     transition: none;
   }
 }
+
+body[data-switching-project] .center > *,
+body[data-switching-project] .right,
+body[data-switching-project] #projectPicker ~ *,
+body[data-switching-project] #activeProjectJob {
+  visibility: hidden;
+}
+body[data-switching-project] .center::before {
+  content: attr(data-loading-project);
+  font-size: 1.5rem;
+  font-weight: bold;
+}
