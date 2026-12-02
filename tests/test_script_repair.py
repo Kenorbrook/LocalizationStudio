@@ -55,6 +55,19 @@ class ScriptRepairTests(unittest.TestCase):
         self.assertEqual(repair["context_before"], entry["context_before"])
         self.assertEqual(entry, before)
 
+    def test_token_retry_restores_reordered_and_repeated_placeholders(self):
+        entry = self.entry("[w] asks [h] about [h].")
+        entry["validation_feedback"] = "Не совпадают теги или переменные"
+        model = Model("GAMEVAR2END отвечает GAMEVAR1END насчёт GAMEVAR3END.")
+        result, _ = process_record(model, "translate", entry)
+        self.assertEqual(result, "[h] отвечает [w] насчёт [h].")
+        self.assertEqual(
+            model.calls[0]["english"], "GAMEVAR1END asks GAMEVAR2END about GAMEVAR3END."
+        )
+        self.assertEqual(model.calls[0]["context_before"], entry["context_before"])
+        with self.assertRaisesRegex(ValueError, "отсутствуют.*" + r"\[h\]"):
+            process_record(Model("GAMEVAR1END ждёт."), "translate", entry)
+
     def test_persistent_mixture_stops_after_one_repair(self):
         model = Model("Теst готов.", "Теst готов.")
         with self.assertRaisesRegex(

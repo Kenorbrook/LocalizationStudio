@@ -4,6 +4,7 @@ import ctypes, json, os, ssl, subprocess, time, urllib.request, urllib.error
 import re
 from ctypes import wintypes
 from urllib.parse import urlparse
+from validation import TOKEN, TOKEN_MISMATCH, TokenMismatch
 from core import POLICY_PATH, SHARED, dump, validate
 from speaker_context import GUIDANCE, project_rules
 from long_text import estimate_tokens, OutputTruncated, RequestTooLarge
@@ -416,22 +417,29 @@ class Provider:
             {"role": "user", "content": dump({"items": entries})},
         ]
         if self.kind == "local" and getattr(self, "gguf", False):
+            body = {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": prompt + "\n\n" + dump({"items": entries}),
+                    }
+                ],
+                "temperature": self.profile["sampling_options"].get("temperature", 0.2),
+                "max_tokens": int(self.settings.get("max_output", 1200)),
+                "stream": False,
+            }
+            if (
+                mode == "translate"
+                and len(entries) == 1
+                and entries[0].get("validation_feedback", "").startswith(TOKEN_MISMATCH)
+                and TOKEN.search(entries[0]["english"])
+            ):
+                body["grammar"] = tagged_translation_grammar(entries[0])
+            else:
+                body["response_format"] = {"type": "json_object"}
             result = json_request(
                 self.gguf_url + "/v1/chat/completions",
-                {
-                    "messages": [
-                        {
-                            "role": "user",
-                            "content": prompt + "\n\n" + dump({"items": entries}),
-                        }
-                    ],
-                    "temperature": self.profile["sampling_options"].get(
-                        "temperature", 0.2
-                    ),
-                    "max_tokens": int(self.settings.get("max_output", 1200)),
-                    "response_format": {"type": "json_object"},
-                    "stream": False,
-                },
+                body,
                 headers=self.gguf_headers,
                 local=True,
             )
@@ -540,6 +548,62 @@ def process_record(provider, stage, entry):
     return process(provider, stage, entry, _process_record_direct)
 
 
+def tagged_translation_grammar(entry):
+    # GBNF runs in llama.cpp while it decodes. Literals here are JSON *wire*
+    # text, so a game backslash must be escaped once for JSON and once for GBNF.
+    tokens = TOKEN.findall(entry["english"])
+    opening = '{"items":[{"id":' + str(int(entry["id"])) + ',"text":"'
+    closing = '"}]}'
+    grammar = [json.dumps(opening)]
+    if not entry["english"].startswith("{#"):
+        grammar.append("chars")
+    for token in tokens:
+        literal = json.dumps(token, ensure_ascii=False)[1:-1]
+        grammar.extend([json.dumps(literal, ensure_ascii=False), "chars"])
+    grammar.append(json.dumps(closing))
+    return (
+        "root ::= "
+        + " ".join(grammar)
+        + "\n"
+        + r"""chars ::= ([^"\\\x00-\x1f\x5b\x7b] | "\\" ["\\/bnrtf])*"""
+    )
+
+
+def translate_with_markers(provider, entry):
+    from local_editor import one_item
+
+    source = entry["english"]
+    prefix = "GAMEVAR"
+    while prefix in source:
+        prefix += "X"
+    tokens = {}
+
+    def mask(match):
+        marker = f"{prefix}{len(tokens) + 1}END"
+        tokens[marker] = match.group()
+        return marker
+
+    masked = TOKEN.sub(mask, source)
+    target = {
+        **entry,
+        "english": masked,
+        "validation_feedback": "Copy each GAMEVAR marker verbatim exactly once at its grammatical position. Translate the surrounding sentence.",
+    }
+    text = one_item(provider.call("translate", [target]), entry["id"]).get("text")
+    if not isinstance(text, str):
+        raise ValueError("Нет текста перевода")
+    marker_pattern = re.compile(re.escape(prefix) + r"[0-9]+END")
+    markers = marker_pattern.findall(text)
+    restored = marker_pattern.sub(lambda m: tokens.get(m.group(), m.group()), text)
+    if sorted(markers) != sorted(tokens):
+        if any(marker not in tokens for marker in markers):
+            raise ScriptRepairFailed(
+                TOKEN_MISMATCH + ": неизвестный маркер в ответе", candidate=restored
+            )
+        raise TokenMismatch(source, restored)
+    return restored
+
+
 def _process_record_direct(provider, stage, entry):
     from local_editor import one_item, review_entries, register_error
 
@@ -587,7 +651,16 @@ def _process_record_direct(provider, stage, entry):
                 entry["english"],
                 "Невербальная строка: знаки оригинала сохранены без запроса к модели",
             )
-        text = one_item(provider.call("translate", [entry]), entry["id"]).get("text")
+        if (
+            entry.get("validation_feedback", "").startswith(TOKEN_MISMATCH)
+            and TOKEN.search(entry["english"])
+            and not getattr(provider, "gguf", False)
+        ):
+            text = translate_with_markers(provider, entry)
+        else:
+            text = one_item(provider.call("translate", [entry]), entry["id"]).get(
+                "text"
+            )
         text, letter_changes = normalize(text)
         error = check(entry["english"], text)
         repaired = False
@@ -653,6 +726,8 @@ def _process_record_direct(provider, stage, entry):
             suffix = " Автоисправление алфавита не прошло проверку." if repaired else ""
             if repaired:
                 raise ScriptRepairFailed(error + suffix, candidate=text)
+            if error.startswith(TOKEN_MISMATCH):
+                raise TokenMismatch(entry["english"], text)
             raise ValueError(error + suffix)
         reasons = []
         if repaired:

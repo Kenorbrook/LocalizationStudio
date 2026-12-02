@@ -1,4 +1,5 @@
 import json, os, threading, time
+from validation import TOKEN_MISMATCH
 from core import Store, now, dump
 from providers import CloudTemporaryError, Provider, ServiceUnavailable, process_record
 from speaker_context import context_entry
@@ -114,7 +115,7 @@ def run(store, jid, provider_factory=Provider):
                     emit("INCOMPLETE: " + state)
                     return
                 q = db.execute(
-                    "SELECT record FROM queue WHERE job=? AND state='pending' ORDER BY priority,record LIMIT 1",
+                    "SELECT record,retry_through_error FROM queue WHERE job=? AND state='pending' ORDER BY priority,record LIMIT 1",
                     (jid,),
                 ).fetchone()
                 if not q:
@@ -153,16 +154,16 @@ def run(store, jid, provider_factory=Provider):
                     "UPDATE jobs SET current=?,fragment_done=0,fragment_total=0,fragment_preview='' WHERE id=?",
                     (rid, jid),
                 )
-                if (
-                    str(rid) in settings.get("_error_repair", {})
-                    and not db.execute(
-                        "SELECT 1 FROM errors WHERE project=? AND record=? AND resolved=0",
+                prior_failure = None
+                retry = q["retry_through_error"] or str(rid) in settings.get(
+                    "_error_repair", {}
+                )
+                if retry:
+                    prior_failure = db.execute(
+                        "SELECT message FROM errors WHERE project=? AND record=? AND resolved=0 ORDER BY id DESC LIMIT 1",
                         (job["project"], rid),
                     ).fetchone()
-                ):
-                    already_fixed = True
-                else:
-                    already_fixed = False
+                already_fixed = retry and not prior_failure
             if already_fixed:
                 emit(f"SKIP #{rid}: ошибка уже исправлена; готовый перевод сохранён")
                 complete_record(rid, "done")
@@ -211,6 +212,8 @@ def run(store, jid, provider_factory=Provider):
                     effective_settings = record_settings
                 entry = context_entry(store, rid, settings=record_settings)
                 repair = record_settings.get("_error_repair", {}).get(str(rid))
+                if prior_failure and prior_failure[0].startswith(TOKEN_MISMATCH):
+                    entry["validation_feedback"] = prior_failure[0][:500]
                 if repair:
                     from script_validation import retry_feedback
 
