@@ -31,6 +31,40 @@ class CloudTemporaryError(ServiceUnavailable):
         self.retry_after = retry_after
 
 
+def completion_text(result, *, local=False):
+    choices = result.get("choices") if isinstance(result, dict) else None
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        detail = result.get("error") if isinstance(result, dict) else None
+        code = str(detail.get("code", "")) if isinstance(detail, dict) else ""
+        if not local and code in {
+            "429",
+            "500",
+            "502",
+            "503",
+            "504",
+            "rate_limit_exceeded",
+            "server_error",
+        }:
+            raise CloudTemporaryError(
+                "API временно не вернул ответ модели (" + code + ")"
+            )
+        if not local and code in {
+            "401",
+            "403",
+            "insufficient_quota",
+            "insufficient_balance",
+        }:
+            raise ServiceUnavailable("API отклонил запрос (" + code + ")")
+        raise ValueError("Провайдер вернул ответ без вариантов перевода (choices)")
+    choice = choices[0]
+    if choice.get("finish_reason") in {"length", "max_tokens", "maxTokens"}:
+        raise OutputTruncated("Модель достигла лимита ответа")
+    message = choice.get("message")
+    if not isinstance(message, dict) or not isinstance(message.get("content"), str):
+        raise ValueError("В ответе модели отсутствует текст")
+    return message["content"]
+
+
 class LocalInferenceError(RuntimeError):
     """One local inference request failed; keep the record for a manual retry."""
 
@@ -431,8 +465,14 @@ class Provider:
             if (
                 mode == "translate"
                 and len(entries) == 1
-                and entries[0].get("validation_feedback", "").startswith(TOKEN_MISMATCH)
-                and TOKEN.search(entries[0]["english"])
+                and (
+                    entries[0].get("validation_feedback", "").startswith(TOKEN_MISMATCH)
+                    or entries[0].get("validation_feedback")
+                    in {
+                        "expected exactly one requested id",
+                        "response must contain items array",
+                    }
+                )
             ):
                 body["grammar"] = tagged_translation_grammar(entries[0])
             else:
@@ -443,10 +483,7 @@ class Provider:
                 headers=self.gguf_headers,
                 local=True,
             )
-            choice = result["choices"][0]
-            if choice.get("finish_reason") in {"length", "max_tokens"}:
-                raise OutputTruncated("Модель достигла лимита ответа")
-            text = choice["message"]["content"]
+            text = completion_text(result, local=True)
         elif self.kind == "local":
             options = {
                 **self.profile["sampling_options"],
@@ -519,6 +556,7 @@ class Provider:
                         body,
                         headers={"Authorization": "Bearer " + key},
                     )
+                    text = completion_text(result)
                     break
                 except CloudTemporaryError as error:
                     if (
@@ -529,13 +567,6 @@ class Provider:
                         raise
                     attempt += 1
                     self.calls += 1
-            text = result["choices"][0]["message"]["content"]
-            if result["choices"][0].get("finish_reason") in {
-                "length",
-                "max_tokens",
-                "maxTokens",
-            }:
-                raise OutputTruncated("Модель достигла лимита ответа")
         text = text.strip()
         if text.startswith("```"):
             text = "\n".join(text.splitlines()[1:-1])
@@ -641,6 +672,22 @@ def _process_record_direct(provider, stage, entry):
             return str(e)
 
     if stage == "translate":
+        settings = getattr(provider, "settings", {})
+        source = entry["english"]
+        if (
+            settings.get("source_language", "English").lower()
+            in {"english", "en", "английский"}
+            and settings.get("target_language", "Russian").lower()
+            in {"russian", "ru", "русский"}
+            and re.fullmatch(
+                r"(?:[Mm]m{2,}|[Oo]o{2,})(?:[,.!?… -]+(?:[Mm]m{2,}|[Oo]o{2,}))*[,.!?… -]*",
+                source.strip(),
+            )
+        ):
+            return (
+                source.translate(str.maketrans("mMoO", "мМоО")),
+                "Протяжное междометие",
+            )
         if (
             not entry.get("translate_symbols")
             and entry["english"].strip()
@@ -661,6 +708,11 @@ def _process_record_direct(provider, stage, entry):
             text = one_item(provider.call("translate", [entry]), entry["id"]).get(
                 "text"
             )
+        if isinstance(text, str) and source.strip():
+            leading = source[: len(source) - len(source.lstrip())]
+            trailing = source[len(source.rstrip()) :]
+            if any(ch in leading + trailing for ch in "\r\n\t"):
+                text = leading + text.strip() + trailing
         text, letter_changes = normalize(text)
         error = check(entry["english"], text)
         repaired = False
@@ -728,7 +780,9 @@ def _process_record_direct(provider, stage, entry):
                 raise ScriptRepairFailed(error + suffix, candidate=text)
             if error.startswith(TOKEN_MISMATCH):
                 raise TokenMismatch(entry["english"], text)
-            raise ValueError(error + suffix)
+            failure = ValueError(error + suffix)
+            failure.candidate = text if isinstance(text, str) else ""
+            raise failure
         reasons = []
         if repaired:
             reasons.append(

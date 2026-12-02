@@ -212,7 +212,16 @@ def run(store, jid, provider_factory=Provider):
                     effective_settings = record_settings
                 entry = context_entry(store, rid, settings=record_settings)
                 repair = record_settings.get("_error_repair", {}).get(str(rid))
-                if prior_failure and prior_failure[0].startswith(TOKEN_MISMATCH):
+                if prior_failure and (
+                    prior_failure[0].startswith(
+                        (TOKEN_MISMATCH, "possible softened profanity")
+                    )
+                    or prior_failure[0]
+                    in {
+                        "expected exactly one requested id",
+                        "response must contain items array",
+                    }
+                ):
                     entry["validation_feedback"] = prior_failure[0][:500]
                 if repair:
                     from script_validation import retry_feedback
@@ -237,6 +246,13 @@ def run(store, jid, provider_factory=Provider):
                         except (ValueError, KeyError, TypeError) as e:
                             last = e
                             entry["validation_feedback"] = str(e)[:500]
+                            if str(e).startswith(
+                                "possible softened profanity"
+                            ) and getattr(e, "candidate", ""):
+                                entry["rejected_translation"] = e.candidate
+                                entry[
+                                    "validation_feedback"
+                                ] += ". Rewrite this rejected translation: distinguish an intensifier, exclamation, and literal verb from context; use a natural equally coarse expression."
                     if last:
                         raise last
                     with store.db() as db:

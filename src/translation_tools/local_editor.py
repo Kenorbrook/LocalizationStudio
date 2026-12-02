@@ -28,7 +28,7 @@ def register_error(source, text):
     # Narrow alert, not a replacement dictionary. Borderline idiomatic uses go
     # to the review journal rather than getting an automatically inserted swear.
     if re.search(r"\b(?:fuck\w*|bullshit|motherfuck\w*)\b", source, re.I):
-        coarse = r"(?:бля|ёб|еба|ебу|ебл|ебн|пизд|ху[йяеёюи]|хер|хрен|трах|дерьм|говн|сра|сру|сука|суч|мудак|мудил|жоп)"
+        coarse = r"(?:бля|ёб|еба|ебу|ебл|ебн|заебись|пизд|ху[йяеёюи]|хер|хрен|трах|дерьм|говн|сра|сру|сука|суч|мудак|мудил|жоп)"
         if not re.search(coarse, text, re.I):
             return "possible softened profanity: source has fuck/bullshit; preserve its coarse register without adding intensity; if ambiguous, leave for human review"
     return None
@@ -69,7 +69,11 @@ def one_item(response, item_id):
     if not isinstance(response, dict) or not isinstance(response.get("items"), list):
         raise ValueError("response must contain items array")
     matches = [
-        x for x in response["items"] if isinstance(x, dict) and x.get("id") == item_id
+        x
+        for x in response["items"]
+        if isinstance(x, dict)
+        and type(x.get("id")) in (str, int)
+        and str(x["id"]) == str(item_id)
     ]
     if len(matches) != 1 or len(response["items"]) != 1:
         raise ValueError("expected exactly one requested id")

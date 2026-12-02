@@ -336,13 +336,17 @@ def process(provider, stage, entry, direct):
                 rendered = raw if stage == "translate" else part["text_raw"]
                 text = ""
                 reason = ""
-        except (OutputTruncated, RequestTooLarge):
+        except (OutputTruncated, RequestTooLarge) as failure:
             if stage != "translate":
                 raise RequestTooLarge(
                     "Часть готового перевода не помещается в запрос. Безопасное соответствие сохранено; увеличьте контекст или лимит ответа"
                 )
             smaller = split_source(raw, max(80, len(raw) // 2))
             if len(smaller) < 2:
+                if isinstance(failure, OutputTruncated):
+                    raise OutputTruncated(
+                        "Модель исчерпала лимит ответа на одном фрагменте"
+                    ) from failure
                 raise RequestTooLarge(
                     "Даже минимальный фрагмент не помещается в запрос; увеличьте контекст/лимит ответа"
                 )

@@ -68,6 +68,44 @@ class ScriptRepairTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "отсутствуют.*" + r"\[h\]"):
             process_record(Model("GAMEVAR1END ждёт."), "translate", entry)
 
+    def test_vocalizations_only_for_matching_language_pair_and_pure_sounds(self):
+        self.assertEqual(
+            process_record(Model(), "translate", self.entry("Mmmmm, mmmm!"))[0],
+            "Ммммм, мммм!",
+        )
+        for source in ["Mmmm, coffee!", "MMM", "Room", "ooo2"]:
+            model = Model("Ответ.")
+            self.assertEqual(
+                process_record(model, "translate", self.entry(source))[0], "Ответ."
+            )
+            self.assertEqual(len(model.calls), 1)
+        self.assertEqual(
+            process_record(
+                Model("Oh!", language="English"), "translate", self.entry("oooo!")
+            )[0],
+            "Oh!",
+        )
+
+    def test_structural_edges_and_ids(self):
+        from local_editor import one_item
+        from providers import completion_text, CloudTemporaryError
+
+        text, _ = process_record(
+            Model("Первая\nВторая"), "translate", self.entry("\n\nFirst\nSecond\t")
+        )
+        self.assertEqual(text, "\n\nПервая\nВторая\t")
+        with self.assertRaisesRegex(ValueError, "переносы"):
+            process_record(
+                Model("Всё вместе"), "translate", self.entry("\nFirst\nSecond\t")
+            )
+        self.assertEqual(one_item({"items": [{"id": "7"}]}, 7)["id"], "7")
+        with self.assertRaises(ValueError):
+            one_item({"items": [{"id": "8"}]}, 7)
+        with self.assertRaisesRegex(ValueError, "без вариантов"):
+            completion_text({})
+        with self.assertRaises(CloudTemporaryError):
+            completion_text({"error": {"code": 503}})
+
     def test_persistent_mixture_stops_after_one_repair(self):
         model = Model("Теst готов.", "Теst готов.")
         with self.assertRaisesRegex(
