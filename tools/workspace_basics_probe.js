@@ -121,6 +121,18 @@ void (async () => {
       await appearance.onchange();
       updatesDialog.close();
       checkTooltipContrast(document.querySelector(".dashboard-bar[tabindex]"), option.value, "chart");
+      showView("text");
+      const offsets = [...$("stats").children].map((card) => {
+        const bounds = card.getBoundingClientRect();
+        return [card.querySelector("b"), card.querySelector("span")].map((node) => {
+          const rect = node.getBoundingClientRect();
+          return [rect.top - bounds.top, rect.left - bounds.left];
+        });
+      });
+      check($("stats").offsetHeight > 0 && offsets.length === 4 &&
+        offsets.every((offset) => JSON.stringify(offset) === JSON.stringify(offsets[0])),
+        "counter values and labels align: " + option.value);
+      showView("home");
       workspaceUi.openSettings("context");
       const settings = $("projectSettingsDialog");
       const help = [...settings.querySelectorAll(".ux-help")].find((button) => button.offsetWidth);

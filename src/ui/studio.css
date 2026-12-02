@@ -284,7 +284,7 @@ progress {
   font-size: 12px;
   margin-top: 13px;
 }
-.empty {
+.empty:where(:not(.stat)) {
   padding: 70px 20px;
   text-align: center;
   color: var(--muted);
@@ -387,11 +387,6 @@ summary {
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
-}
-.stat.empty {
-  padding: 0 0 0 11px;
-  text-align: left;
-  color: var(--ink);
 }
 .right,
 .center,
