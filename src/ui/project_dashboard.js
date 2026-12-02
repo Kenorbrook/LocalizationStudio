@@ -157,9 +157,15 @@
     for (const [i, bucket] of buckets.entries()) {
       const bar = element("div", undefined, "dashboard-bar");
       bar.style.setProperty("--height", (100 * values[i]) / top + "%");
-      const end = Math.min(stats.end, bucket.at + stats.bucket_seconds);
+      const start = Math.max(stats.start, bucket.at);
+      const end = Math.min(stats.end + 1, bucket.at + stats.bucket_seconds);
+      bar.style.flexGrow = Math.max(1, end - start) / stats.bucket_seconds;
       const breakdown = [
-        time(bucket.at) + "–" + time(end) + " · " + number(values[i]),
+        time(bucket.at) +
+          "–" +
+          time(bucket.at + stats.bucket_seconds) +
+          " · " +
+          number(values[i]),
       ];
       for (const name of series) {
         const amount = bucket.models[name]?.[key] || 0;
@@ -183,7 +189,7 @@
       graph.append(bar);
     }
     scale.append(
-      element("span", time(buckets[0].at)),
+      element("span", time(stats.start)),
       element("span", time(stats.end)),
     );
     for (const [model, count] of Object.entries(stats.models).sort(

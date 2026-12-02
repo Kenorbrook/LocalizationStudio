@@ -11,19 +11,24 @@ def overview(store, project, period, now=None):
         raise ValueError("Неизвестный период")
     with store.db() as db:
         if period == "session":
-            start = db.execute(
-                "SELECT max(run_started) FROM jobs WHERE project=? AND stage='translate'",
+            runs = db.execute(
+                "SELECT run_started,run_elapsed,state FROM jobs WHERE project=? "
+                "AND stage='translate' AND run_started>0 ORDER BY run_started DESC",
                 (project,),
-            ).fetchone()[0]
-            start = min(now, int(start or now))
+            )
+            start = None
+            for began, elapsed, state in runs:
+                ended = now if state == "running" else began + (elapsed or 0)
+                if start is None or ended >= start:
+                    start = min(now, int(began))
+            start = now if start is None else start
         else:
             start = now - (3600 if period == "hour" else 86400)
-        size = {"hour": 180, "day": 3600}.get(period)
-        if size is None:
-            size = max(60, ((now - start + 24) // 24 + 59) // 60 * 60)
+        size = 3600 if period == "day" else 180
+        first = start - start % size
         bins = [
             {"at": t, "lines": 0, "words": 0, "models": {}}
-            for t in range(start, max(now, start + 1), size)
+            for t in range(first, now + 1, size)
         ]
         models = {}
         cutoff = datetime.fromtimestamp(start).strftime("%Y-%m-%d %H:%M:%S")
@@ -43,10 +48,16 @@ def overview(store, project, period, now=None):
                 continue
             words = len(re.findall(r"[^\W_]+(?:[-’'][^\W_]+)*", row["text"]))
             name = row["reviewer"]
-            bucket = bins[min((stamp - start) // size, len(bins) - 1)]
+            bucket = bins[(stamp - first) // size]
             model = models.setdefault(name, {"lines": 0, "words": 0})
             contribution = bucket["models"].setdefault(name, {"lines": 0, "words": 0})
             for event in (bucket, model, contribution):
                 event["lines"] += 1
                 event["words"] += words
-    return {"buckets": bins, "models": models, "bucket_seconds": size, "end": now}
+    return {
+        "buckets": bins,
+        "models": models,
+        "bucket_seconds": size,
+        "start": start,
+        "end": now,
+    }

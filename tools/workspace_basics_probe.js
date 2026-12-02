@@ -81,13 +81,14 @@ void (async () => {
       "dashboard plots actual saved output by model",
     );
     const bars = document.querySelectorAll(".dashboard-bar");
+    const latestBar = [...bars].reverse().find((bar) => bar.childElementCount);
     const colors = (selector) =>
       [...document.querySelectorAll(selector)]
         .map((node) => node.style.backgroundColor)
         .sort();
     check(
-      bars.length === 20 &&
-        bars[bars.length - 1].querySelectorAll(".dashboard-segment").length ===
+      bars.length === 21 &&
+        latestBar.querySelectorAll(".dashboard-segment").length ===
           2 &&
         new Set(colors(".dashboard-segment")).size === 2 &&
         JSON.stringify(colors(".dashboard-segment")) ===
@@ -201,7 +202,6 @@ void (async () => {
     appearance.value = "themes--studio";
     await appearance.onchange();
     updatesDialog.close();
-    const latestBar = bars[bars.length - 1];
     latestBar.dispatchEvent(new MouseEvent("mouseenter"));
     check(
       !$("contextTooltip").hidden &&

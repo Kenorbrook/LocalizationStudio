@@ -240,11 +240,44 @@ class ParallelQueueTests(unittest.TestCase):
         for period in ("hour", "day", "session"):
             result = overview(self.store, self.project, period, now=end)
             if period != "session":
-                self.assertEqual(len(result["buckets"]), 20 if period == "hour" else 24)
-            self.assertLess(result["buckets"][-1]["at"], end)
+                self.assertEqual(len(result["buckets"]), 21 if period == "hour" else 25)
+            self.assertLessEqual(result["buckets"][-1]["at"], end)
             self.assertEqual(result["buckets"][-1]["models"], result["models"])
             self.assertEqual(sum(row["lines"] for row in result["buckets"]), 2)
             self.assertEqual(sum(row["words"] for row in result["buckets"]), 5)
             self.assertEqual(
                 result["models"]["local:fixture"], {"lines": 1, "words": 3}
             )
+
+    def test_graph_keeps_saved_lines_in_clock_intervals_across_refreshes(self):
+        boundary = 1800000000
+        self.store.update(1, 0, "Один.", "translated", "local:fixture")
+        self.store.update(2, 0, "Два.", "translated", "local:fixture")
+        with self.store.db() as db:
+            for record, stamp in [(1, boundary - 1), (2, boundary)]:
+                db.execute(
+                    "UPDATE history SET at=? WHERE record=?",
+                    (time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(stamp)), record),
+                )
+        for tick in (boundary, boundary + 90, boundary + 181):
+            stats = overview(self.store, self.project, "hour", now=tick)
+            self.assertEqual(
+                {b["at"]: b["lines"] for b in stats["buckets"] if b["lines"]},
+                {boundary - 180: 1, boundary: 1},
+            )
+
+    def test_graph_session_includes_overlapping_translation_runs(self):
+        with self.store.db() as db:
+            for start, state, elapsed in [
+                (100, "done", 10),
+                (200, "done", 120),
+                (300, "running", 0),
+                (400, "running", 0),
+            ]:
+                db.execute(
+                    "INSERT INTO jobs(project,stage,provider,settings,state,run_started,run_elapsed) VALUES (?,'translate','local','{}',?,?,?)",
+                    (self.project, state, start, elapsed),
+                )
+        self.assertEqual(
+            overview(self.store, self.project, "session", now=500)["start"], 200
+        )
