@@ -86,6 +86,24 @@ void (async () => {
           .textContent.includes("fixture-model"),
       "dashboard plots actual saved output by model",
     );
+    const graphCard = document.querySelector(".dashboard-graph-card");
+    const [stagePicker, graphPeriod, graphUnit] = graphCard.querySelectorAll("select");
+    stagePicker.value = "review";
+    await stagePicker.onchange();
+    check(graphCard.textContent.includes("Слов: 3") &&
+      graphCard.querySelector(".dashboard-models").textContent === "fixture-editor · 3",
+      "review chart counts saved editor output only");
+    graphUnit.value = "lines";
+    graphUnit.onchange();
+    check(graphCard.textContent.includes("Строк: 1"), "review chart switches to lines");
+    graphPeriod.value = "day";
+    await graphPeriod.onchange();
+    check(graphCard.querySelectorAll(".dashboard-bar").length === 25 &&
+      graphCard.textContent.includes("Строк: 1"), "review chart switches to day");
+    graphPeriod.value = "hour";
+    graphUnit.value = "words";
+    stagePicker.value = "translate";
+    await stagePicker.onchange();
     const bars = document.querySelectorAll(".dashboard-bar");
     const latestBar = [...bars].reverse().find((bar) => bar.childElementCount);
     const colors = (selector) =>

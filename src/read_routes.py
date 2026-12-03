@@ -158,7 +158,12 @@ def job_log(store, q, port):
 def translation_stats(store, q, port):
     from translation_stats import overview
 
-    return overview(store, int(q["project"]), q.get("period", "hour"))
+    return overview(
+        store,
+        int(q["project"]),
+        q.get("period", "hour"),
+        stage=q.get("stage", "translate"),
+    )
 
 
 def errors(store, q, port):

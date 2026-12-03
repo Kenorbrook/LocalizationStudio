@@ -42,6 +42,7 @@ def main():
         store.import_files(project, [corpus])
         store.update(1, 0, "Дверь открыта.", "translated", "cloud:fixture-model")
         store.update(2, 0, "Свет включён.", "translated", "local:fixture-local")
+        store.update(2, 1, "Свет уже включён.", "edited", "local:fixture-editor")
         with store.db() as db:
             db.execute(
                 "INSERT INTO jobs(project,stage,provider,state,settings,done,total,current,error) VALUES (?,'translate','cloud','paused',?,1,2,1,'Fixture pause')",

@@ -930,6 +930,10 @@ dialog.settings-popup[open] {
   flex: 1 1 auto;
   margin: 0;
 }
+.dashboard-graph-card .dashboard-heading select:first-child {
+  margin-right: auto;
+  font-weight: 600;
+}
 .dashboard-graph {
   position: relative;
   display: flex;

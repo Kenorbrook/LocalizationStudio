@@ -249,6 +249,36 @@ class ParallelQueueTests(unittest.TestCase):
                 result["models"]["local:fixture"], {"lines": 1, "words": 3}
             )
 
+    def test_review_graph_uses_edited_revisions_and_its_own_run_window(self):
+        end = 1800000000
+        self.store.update(1, 0, "Ранний результат.", "edited", "local:old")
+        self.store.update(2, 0, "Три новых слова.", "edited", "cloud:editor")
+        self.store.update(2, 1, "Три новых слова.", "verified", "cloud:checker")
+        self.store.update(3, 0, "Перевод.", "translated", "local:translator")
+        self.store.update(4, 0, "Правка.", "edited", "human", manual=True)
+        with self.store.db() as db:
+            db.execute(
+                "UPDATE history SET at=datetime(? - CASE WHEN record=1 THEN 200 ELSE 10 END,'unixepoch','localtime')",
+                (end,),
+            )
+            db.executemany(
+                "INSERT INTO jobs(project,stage,provider,settings,state,run_started)"
+                " VALUES (?,?,'local','{}','running',?)",
+                [
+                    (self.project, "review", end - 60),
+                    (self.project, "translate", end - 300),
+                ],
+            )
+        for period in ("hour", "day", "session"):
+            result = overview(self.store, self.project, period, now=end, stage="review")
+            expected = {"cloud:editor": {"lines": 1, "words": 3}}
+            if period == "session":
+                self.assertEqual(result["start"], end - 60)
+            else:
+                expected["local:old"] = {"lines": 1, "words": 2}
+            self.assertEqual(result["models"], expected)
+            self.assertEqual(sum(b["lines"] for b in result["buckets"]), len(expected))
+
     def test_graph_keeps_saved_lines_in_clock_intervals_across_refreshes(self):
         boundary = 1800000000
         self.store.update(1, 0, "Один.", "translated", "local:fixture")

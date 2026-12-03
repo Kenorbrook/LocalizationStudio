@@ -18,6 +18,8 @@
     "dashboard-card dashboard-graph-card",
   );
   const controls = element("div", undefined, "dashboard-heading");
+  const stage = element("select");
+  stage.setAttribute("aria-label", "Этап обработки");
   const period = element("select");
   const unit = element("select");
   period.setAttribute("aria-label", "Период графика");
@@ -29,6 +31,10 @@
       select.append(option);
     }
   }
+  addOptions(stage, [
+    ["translate", "Темп перевода"],
+    ["review", "Темп редактуры"],
+  ]);
   addOptions(period, [
     ["hour", "Последний час"],
     ["day", "Последние сутки"],
@@ -38,7 +44,8 @@
     ["words", "Слова"],
     ["lines", "Строки"],
   ]);
-  controls.append(element("h2", "Темп перевода"), period, unit);
+  graphCard.setAttribute("aria-label", "Темп обработки проекта");
+  controls.append(stage, period, unit);
   const graph = element("div", undefined, "dashboard-graph");
   const plot = element("div", undefined, "dashboard-plot");
   const grid = element("div", undefined, "dashboard-grid");
@@ -128,12 +135,14 @@
       stats?.error ||
         (stats
           ? total
-            ? number(total) +
-              (key === "words" ? " слов" : " строк") +
+            ? (key === "words" ? "Слов: " : "Строк: ") +
+              number(total) +
               " · интервал " +
               number(stats.bucket_seconds / 60) +
               " мин"
-            : "За этот период нет сохранённых переводов"
+            : stage.value === "review"
+              ? "За этот период нет сохранённых результатов редактуры"
+              : "За этот период нет сохранённых переводов"
           : "Загрузка статистики…"),
     );
     if (!total) return;
@@ -215,7 +224,7 @@
     )
       return;
     const project = studioState.project;
-    const key = project + "/" + period.value;
+    const key = project + "/" + period.value + "/" + stage.value;
     if (key === statsKey && Date.now() - lastRequest < 12000) return;
     if (key !== statsKey) {
       stats = null;
@@ -226,7 +235,7 @@
     const requestId = ++requestVersion;
     try {
       const result = await request(
-        `translation-stats?project=${project}&period=${period.value}`,
+        `translation-stats?project=${project}&period=${period.value}&stage=${stage.value}`,
       );
       if (requestId !== requestVersion || studioState.project !== project)
         return;
@@ -238,7 +247,7 @@
     }
     renderStats();
   }
-  period.onchange = loadStats;
+  stage.onchange = period.onchange = loadStats;
   unit.onchange = renderStats;
   const queueStatus = element("p", undefined, "sub");
   const retryQueues = element("button", "Повторить загрузку очередей");
