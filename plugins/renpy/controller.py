@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .filesystem import guard, tree, copy_game, owned, write_json
 from .runtime import discover, command, environment
+from .archives import SOURCE_SUFFIXES, stage_scripts
 from .transfer import carry
 from .build import build_plan, apply_plan, restore
 
@@ -375,6 +376,11 @@ class RenPyPlugin:
             manifest = copy_game(source, target, token, progress, self.cancelled)
             write_json(home / "source-manifest.json", manifest)
             state.update(
+                phase="extracting", message="Проверяем сценарии в архивах Ren’Py…"
+            )
+            self.save(state)
+            staged = stage_scripts(target / "game", self.cancelled)
+            state.update(
                 phase="extracting", message="Ren’Py создаёт штатный слой перевода…"
             )
             self.save(state)
@@ -391,6 +397,12 @@ class RenPyPlugin:
                     templates.append(path)
             if not templates:
                 raise ValueError("Не найдены переводимые строки штатного слоя")
+            if any(path.suffix in SOURCE_SUFFIXES for path in staged) and not any(
+                path != folder / "common.rpy" for path in templates
+            ):
+                raise ValueError(
+                    "Из архивов извлечены сценарии, но Ren’Py создал только системные строки. Проверьте журнал подготовки."
+                )
             child = self.store.project(str(target))["id"]
             state["workspace_project"] = child
             self.save(state)

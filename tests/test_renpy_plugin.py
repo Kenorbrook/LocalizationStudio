@@ -1,9 +1,11 @@
 import hashlib
 import json
+import pickle
 import struct
 import tempfile
 import threading
 import unittest
+import zlib
 from pathlib import Path
 from unittest.mock import patch
 
@@ -102,6 +104,45 @@ class RenPyPluginTests(unittest.TestCase):
         value = self.wait()
         self.assertTrue(value["prepared"], value)
         return value
+
+    def test_prepare_stages_both_archived_script_forms_before_translation(self):
+        source_game = self.source / "game"
+        script = source_game / "script.rpy"
+        script_bytes = script.read_bytes()
+        script.unlink()
+        compiled = b"compiled script"
+        assets = b"asset"
+        key = 0xDEADBEEF
+        header_size = 34
+        payload = script_bytes[1:] + compiled + assets
+        index = {
+            "script.rpy": [
+                (header_size ^ key, (len(script_bytes) - 1) ^ key, script_bytes[:1])
+            ],
+            "script.rpyc": [
+                ((header_size + len(script_bytes) - 1) ^ key, len(compiled) ^ key)
+            ],
+            "image.png": [
+                ((header_size + len(payload) - len(assets)) ^ key, len(assets) ^ key)
+            ],
+        }
+        header = f"RPA-3.0 {header_size + len(payload):016x} {key:08x}\n".encode()
+        archive = header + payload + zlib.compress(pickle.dumps(index, protocol=2))
+        (source_game / "archive.rpa").write_bytes(archive)
+        previous_engine = self.plugin.run_engine
+
+        def engine(root, home, task, *args):
+            game = root / "game"
+            self.assertEqual((game / "script.rpy").read_bytes(), script_bytes)
+            self.assertEqual((game / "script.rpyc").read_bytes(), compiled)
+            self.assertFalse((game / "image.png").exists())
+            self.assertEqual((game / "archive.rpa").read_bytes(), archive)
+            previous_engine(root, home, task, *args)
+
+        self.plugin.run_engine = engine
+        self.prepare()
+        self.assertFalse(script.exists())
+        self.assertEqual((source_game / "archive.rpa").read_bytes(), archive)
 
     def records(self, project):
         with self.store.db() as db:
