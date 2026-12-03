@@ -69,11 +69,33 @@ class LifecycleTests(unittest.TestCase):
         self.finish(self.pid, self.rid)
         self.store.archive_completed()
         self.assertEqual([p["id"] for p in self.store.completed_projects()], [self.pid])
+        self.assertIsInstance(self.store.completed_projects()[0]["archived_at"], int)
         self.assertEqual(state(self.store, self.pid)["project"], self.other)
         self.store.hide_project(self.pid, False)
         self.store.archive_completed()
         self.assertFalse(self.store.completed_projects())
         self.assertEqual(self.store.record(self.rid)["text"], "Привет")
+
+    def test_archive_comment_survives_restore_and_can_be_cleared(self):
+        projects = self.store.projects
+        self.store.hide_project(self.pid)
+        date = self.store.hidden_projects()[0]["archived_at"]
+        self.assertIsInstance(date, int)
+        projects.set_archive_comment(self.pid, " Проверить\nпозже ")
+        self.store.hide_project(self.pid)
+        archived = self.store.hidden_projects()[0]
+        self.assertEqual(archived["archived_at"], date)
+        self.assertEqual(archived["archive_comment"], "Проверить\nпозже")
+        restored = self.store.project(str(self.root / "first"))
+        self.assertIsNone(restored["archived_at"])
+        with self.assertRaises(ValueError):
+            projects.set_archive_comment(self.pid, "Outside the archive")
+        self.store.hide_project(self.pid)
+        self.assertEqual(
+            self.store.hidden_projects()[0]["archive_comment"], "Проверить\nпозже"
+        )
+        projects.set_archive_comment(self.pid, "")
+        self.assertEqual(self.store.hidden_projects()[0]["archive_comment"], "")
 
     def test_not_complete_with_pending_text_or_running_review(self):
         with self.assertRaises(ValueError):

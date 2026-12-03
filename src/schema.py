@@ -75,6 +75,13 @@ def initialize(db):
         )
     if "hidden" not in {r[1] for r in db.execute("PRAGMA table_info(projects)")}:
         db.execute("ALTER TABLE projects ADD COLUMN hidden INTEGER DEFAULT 0")
+    project_columns = {r[1] for r in db.execute("PRAGMA table_info(projects)")}
+    if "archived_at" not in project_columns:
+        db.execute("ALTER TABLE projects ADD COLUMN archived_at INTEGER")
+    if "archive_comment" not in project_columns:
+        db.execute(
+            "ALTER TABLE projects ADD COLUMN archive_comment TEXT NOT NULL DEFAULT ''"
+        )
     if "preserve_override" not in {
         r[1] for r in db.execute("PRAGMA table_info(records)")
     }:

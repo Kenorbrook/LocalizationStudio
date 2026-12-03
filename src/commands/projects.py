@@ -22,6 +22,10 @@ def restore_project(store, data):
     return store.hide_project(int(data["project"]), False)
 
 
+def archive_comment(store, data):
+    return store.projects.set_archive_comment(int(data["project"]), data["comment"])
+
+
 def project(store, data):
     from game_detection import inspect_project, import_detected
 

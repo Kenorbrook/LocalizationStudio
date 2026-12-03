@@ -1,4 +1,4 @@
-const projectQueues = (() => {
+window.projectQueues ??= (() => {
   const area = element("section", undefined, "parallel-queues");
   area.id = "parallelQueues";
   const newTask = element("button", "Новая задача");
@@ -751,5 +751,6 @@ const projectQueues = (() => {
     logDialog.showModal();
     await update();
   }
+  render();
   return { area, queues: activeQueues, title: queueTitle, open, showJobLog };
 })();

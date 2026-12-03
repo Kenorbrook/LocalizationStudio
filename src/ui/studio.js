@@ -38,11 +38,12 @@ function toast(message) {
   $("toast").style.display = "block";
   setTimeout(() => ($("toast").style.display = "none"), 6500);
 }
-async function request(path, data) {
+async function request(path, data, signal) {
   const r = await fetch("/api/" + path, {
     method: data ? "POST" : "GET",
     headers: { "X-Studio-Token": TOKEN, "Content-Type": "application/json" },
     body: data ? JSON.stringify(data) : undefined,
+    signal: signal ?? (data ? undefined : AbortSignal.timeout(12000)),
   });
   const value = await r.json();
   if (!r.ok) throw Error(value.error || "Ошибка запроса");
@@ -56,6 +57,31 @@ function guard(fn) {
       toast(e.message);
     }
   };
+}
+let projectQueuesLoading;
+function getProjectQueues() {
+  if (window.projectQueues) return Promise.resolve(window.projectQueues);
+  projectQueuesLoading ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    const failure = () => {
+      clearTimeout(timer);
+      script.remove();
+      reject(Error("Не удалось загрузить панель очередей. Повторите попытку."));
+    };
+    const timer = setTimeout(failure, 12000);
+    script.src = "/parallel_ui.js";
+    script.onload = () => {
+      clearTimeout(timer);
+      script.remove();
+      if (window.projectQueues) resolve(window.projectQueues);
+      else failure();
+    };
+    script.onerror = failure;
+    document.head.append(script);
+  }).finally(() => {
+    projectQueuesLoading = null;
+  });
+  return projectQueuesLoading;
 }
 function element(tag, text, cls) {
   let e = document.createElement(tag);
@@ -146,34 +172,109 @@ function jobCount(job) {
     : "";
 }
 let projectGeneration = 0;
+let projectOpening = null;
 async function switchProject(id, name) {
-  ++projectGeneration;
+  const generation = ++projectGeneration;
+  const previousProject = studioState.project;
+  projectOpening?.abort();
+  const controller = new AbortController();
+  projectOpening = controller;
+  const loading = $("projectLoading");
+  const retry = $("retryProjectLoad");
+  loading.hidden = false;
+  retry.hidden = true;
   document.body.dataset.switchingProject = "yes";
   const projectName =
     name || studioState.snapshot?.projects.find((item) => item.id === id)?.name;
   setText(
-    "projectLoading",
+    "projectLoadingTitle",
     projectName ? `Открываем проект «${projectName}»…` : "Открываем проект…",
   );
-  center.scrollTop = 0;
+  setText(
+    "projectLoadingStage",
+    "Читаем из базы список файлов, счётчики и задачи",
+  );
+  setText("projectLoadingElapsed", "0 с");
   center.setAttribute("aria-busy", "true");
-  studioLifecycle.notify("projectNavigation");
-  studioState.project = id;
-  studioState.file = studioState.offset = 0;
-  studioState.rows = [];
-  studioState.total = 0;
-  $("rows").replaceChildren();
-  await refresh(true);
+  const start = performance.now();
+  const timer = setInterval(
+    () =>
+      setText(
+        "projectLoadingElapsed",
+        `${Math.floor((performance.now() - start) / 1000)} с`,
+      ),
+    1000,
+  );
+  const timeout = AbortSignal.timeout(12000);
+  let opened = false;
+  try {
+    await refreshState(true, {
+      project: id,
+      signal: AbortSignal.any([controller.signal, timeout]),
+      opening: true,
+    });
+    if (generation !== projectGeneration) return;
+    center.scrollTop = 0;
+    opened = true;
+  } catch (error) {
+    if (generation !== projectGeneration) return;
+    $("projects").value = studioState.project;
+    setText(
+      "projectLoadingTitle",
+      projectName
+        ? `Не удалось открыть «${projectName}»`
+        : "Не удалось открыть проект",
+    );
+    setText(
+      "projectLoadingStage",
+      timeout.aborted
+        ? "База не ответила за 12 секунд. Попробуйте ещё раз."
+        : error.message,
+    );
+    setText("projectLoadingElapsed", "");
+    retry.onclick = () => switchProject(id, projectName);
+    retry.hidden = false;
+  } finally {
+    clearInterval(timer);
+    if (generation === projectGeneration) {
+      projectOpening = null;
+      delete document.body.dataset.switchingProject;
+      center.removeAttribute("aria-busy");
+      loading.hidden = opened;
+    }
+  }
+  if (opened) {
+    try {
+      studioLifecycle.notify("projectNavigation");
+    } catch (error) {
+      toast(`Проект открыт. Не удалось обновить вид. ${error.message}`);
+    }
+    refreshProjectDetails(true, previousProject, generation).catch((error) => {
+      if (generation === projectGeneration)
+        toast(`Не удалось обновить детали проекта. ${error.message}`);
+    });
+  }
 }
-async function refreshState(initial = false) {
+async function refreshState(
+  initial = false,
+  { project = studioState.project, signal, opening = false } = {},
+) {
   const generation = projectGeneration;
   const snapshot = await request(
-    "state?project=" +
-      studioState.project +
-      "&editing=" +
-      (studioState.dirty.size ? 1 : 0),
+    "state?project=" + project + "&editing=" + (studioState.dirty.size ? 1 : 0),
+    undefined,
+    signal,
   );
   if (generation !== projectGeneration) return;
+  if (opening || studioState.project !== (snapshot.project || 0)) {
+    studioState.file = studioState.offset = 0;
+    studioState.rows = [];
+    studioState.total = 0;
+    $("rows").replaceChildren();
+    $("live").hidden = true;
+    $("jobLog").textContent = "";
+    liveVersion = "";
+  }
   studioState.snapshot = snapshot;
   studioState.project = snapshot.project || 0;
   showActivity();
@@ -202,7 +303,7 @@ async function refreshState(initial = false) {
     );
   if (!studioState.file && studioState.snapshot.files.length) {
     studioState.file = studioState.snapshot.files[0].id;
-    await loadRows();
+    if (!opening) await loadRows();
     if (generation !== projectGeneration) return;
   }
   const fv = JSON.stringify([studioState.file, studioState.snapshot.files]);
@@ -308,13 +409,14 @@ async function refreshState(initial = false) {
   $("cancel").disabled =
     !studioState.job ||
     !["running", "paused", "queued"].includes(studioState.job.state);
-  if (document.body.dataset.switchingProject) {
-    updateProjectScreen();
-    studioLifecycle.notify("navigate", { mode: studioState.viewMode });
-  }
-  const r = studioState.job?.current
-    ? await request("current?id=" + studioState.job.current)
-    : null;
+  updateProjectScreen();
+}
+async function refreshLive(initial, generation) {
+  const job = studioState.job;
+  const [r, log] = await Promise.all([
+    job?.current ? request("current?id=" + job.current) : null,
+    job ? request("job-log?id=" + job.id) : { text: "" },
+  ]);
   if (generation !== projectGeneration) return;
   const partial =
     studioState.job &&
@@ -370,10 +472,6 @@ async function refreshState(initial = false) {
     liveVersion = lv;
   }
   $("live").hidden = !r;
-  const log = studioState.job
-    ? await request("job-log?id=" + studioState.job.id)
-    : { text: "" };
-  if (generation !== projectGeneration) return;
   const panel = $("jobLog");
   if (panel.textContent !== log.text) {
     const follow =
@@ -382,7 +480,6 @@ async function refreshState(initial = false) {
     panel.textContent = log.text;
     panel.scrollTop = follow ? panel.scrollHeight : top;
   }
-  updateProjectScreen();
   if (!studioState.dirty.size && studioState.file && !initial)
     await loadRows(true);
 }
@@ -731,7 +828,9 @@ $("doImport").onclick = guard(async () => {
 for (let b of document.querySelectorAll("[data-close]"))
   b.onclick = () => b.closest("dialog").close();
 for (let b of document.querySelectorAll("[data-stage]"))
-  b.onclick = guard(() => projectQueues.open(false, null, b.dataset.stage));
+  b.onclick = guard(async () =>
+    (await getProjectQueues()).open(false, null, b.dataset.stage),
+  );
 $("retry").onclick = guard(() => start(studioState.lastStage, true));
 for (let mode of ["pause", "resume", "cancel"])
   $(mode).onclick = guard(async () => {
@@ -848,12 +947,12 @@ window.addEventListener("beforeunload", (e) => {
 window.addEventListener(
   "DOMContentLoaded",
   guard(async () => {
-    await refresh(true);
     setInterval(async () => {
       if (
         studioState.busy ||
+        projectOpening ||
         document.querySelector("dialog[open]") ||
-        document.activeElement.tagName === "TEXTAREA"
+        document.activeElement?.tagName === "TEXTAREA"
       )
         return;
       studioState.busy = true;
@@ -867,6 +966,7 @@ window.addEventListener(
         studioState.busy = false;
       }
     }, 2500);
+    await switchProject(0);
     const inventory = await request("models");
     studioLifecycle.notify("localModels", inventory);
     if (inventory.models.length)
@@ -876,19 +976,22 @@ window.addEventListener(
   }),
 );
 async function refresh(initial = false) {
+  if (projectOpening) return;
   const generation = projectGeneration;
   const previousProject = studioState.project;
-  initial ||= document.body.dataset.switchingProject === "yes";
   await refreshState(initial);
   if (generation !== projectGeneration) return;
-  await studioLifecycle.refresh({ initial, previousProject });
-  if (
-    generation === projectGeneration &&
-    document.body.dataset.switchingProject
-  ) {
-    delete document.body.dataset.switchingProject;
-    center.removeAttribute("aria-busy");
-  }
+  await refreshProjectDetails(initial, previousProject, generation);
+}
+async function refreshProjectDetails(initial, previousProject, generation) {
+  await Promise.all([
+    refreshLive(initial, generation),
+    studioLifecycle.refresh({
+      initial,
+      previousProject,
+      isCurrent: () => generation === projectGeneration,
+    }),
+  ]);
 }
 function renderRows(data, quiet = false) {
   renderRecordCards(data, quiet);

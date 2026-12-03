@@ -462,7 +462,7 @@ const workspaceUi = (() => {
   open.id = "projectSettingsButton";
   $("projectPicker").before($("newProject"));
   $("newProject").classList.add("full");
-  $("projectPicker").after(open, manageProjects, navigation);
+  $("projectPicker").after(manageProjects, open, navigation);
   const fileHeading = sidebar.querySelector("h2");
   fileHeading.textContent = "Файлы проекта";
   const fileMenu = element("details", undefined, "ux-file-tree");

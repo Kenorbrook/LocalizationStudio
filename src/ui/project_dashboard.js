@@ -240,6 +240,30 @@
   }
   period.onchange = loadStats;
   unit.onchange = renderStats;
+  const queueStatus = element("p", undefined, "sub");
+  const retryQueues = element("button", "Повторить загрузку очередей");
+  queueCard.append(queueStatus, retryQueues);
+  let loadingQueues = false;
+  let queueLoadFailed = false;
+  function loadQueues() {
+    if (loadingQueues) return;
+    loadingQueues = true;
+    retryQueues.hidden = true;
+    setText(queueStatus, "Загружаем панель очередей…");
+    getProjectQueues().then(
+      () => {
+        loadingQueues = queueLoadFailed = false;
+        render();
+      },
+      (error) => {
+        loadingQueues = false;
+        queueLoadFailed = true;
+        setText(queueStatus, error.message);
+        retryQueues.hidden = false;
+      },
+    );
+  }
+  retryQueues.onclick = loadQueues;
   function render() {
     const snapshot = studioState.snapshot;
     const project = studioState.project;
@@ -272,12 +296,17 @@
         .filter(Boolean)
         .join(" · "),
     );
-    if (isHome && projectQueues.area.parentElement !== queueCard)
-      queueCard.append(projectQueues.area);
-    else if (!isHome && projectQueues.area.parentElement === queueCard)
-      $("futureTab").parentElement.after(projectQueues.area);
     document.body.dataset.projectDashboard = isHome ? "yes" : "no";
-    const jobs = projectQueues.queues();
+    const queues = window.projectQueues;
+    queueStatus.hidden = !!queues;
+    retryQueues.hidden = !!queues || !queueLoadFailed || loadingQueues;
+    if (queues) {
+      if (isHome && queues.area.parentElement !== queueCard)
+        queueCard.append(queues.area);
+      else if (!isHome && queues.area.parentElement === queueCard)
+        $("futureTab").parentElement.after(queues.area);
+    } else if (project && !queueLoadFailed) loadQueues();
+    const jobs = queues?.queues() || [];
     sidebar.hidden = !jobs.length;
     document.body.dataset.compactTasks = jobs.length || !project ? "yes" : "no";
     const signature = JSON.stringify([
@@ -289,7 +318,7 @@
         j.total,
         !!j.retry_at,
         j.error,
-        projectQueues.title(j),
+        queues.title(j),
       ]),
     ]);
     if (signature !== sideSignature) {
@@ -300,7 +329,7 @@
           card.dataset.state = job.state;
           const status = jobPresentation(job);
           card.append(
-            element("strong", projectQueues.title(job)),
+            element("strong", queues.title(job)),
             element("span", status.label + " · " + jobCount(job), "sub"),
           );
           if (status.error)

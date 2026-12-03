@@ -8,6 +8,7 @@ HANDLERS = {
     "delete-project": projects.delete_project,
     "hide-project": projects.hide_project,
     "restore-project": projects.restore_project,
+    "archive-project-comment": projects.archive_comment,
     "project": projects.project,
     "analyze-project": projects.analyze_project,
     "import-detected": projects.import_detected,

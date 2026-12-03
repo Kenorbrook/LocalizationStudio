@@ -23,8 +23,8 @@
   </header>
   <main>
     <aside>
-      <label class="sub">ПРОЕКТ</label
-      ><select id="projects" class="full" style="margin-top: 10px"></select>
+      <label class="sub" for="projects">ПРОЕКТ</label
+      ><select id="projects" class="full"></select>
       <h2>Файлы и блоки</h2>
       <div id="files"></div>
       <button id="importButton" class="full">+ Догрузить текст</button>
@@ -42,7 +42,14 @@
       </details>
     </aside>
     <section class="center">
-      <div id="projectLoading" role="status" aria-live="polite"></div>
+      <div id="projectLoading" hidden>
+        <div role="status" aria-live="polite">
+          <strong id="projectLoadingTitle"></strong>
+          <div class="sub" id="projectLoadingStage"></div>
+        </div>
+        <span class="sub" id="projectLoadingElapsed" aria-hidden="true"></span>
+        <button id="retryProjectLoad" hidden>Повторить</button>
+      </div>
       <div class="sub" id="breadcrumb">ВАШИ ПРОЕКТЫ / ТЕКСТ</div>
       <h1 id="fileTitle" style="margin-top: 10px">
         Перевод под вашим контролем

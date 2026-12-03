@@ -58,7 +58,7 @@ studioLifecycle.register("refresh", "knowledgeProjectSettings", () => {
 });
 analyzeKnowledge.onclick = guard(async () => {
   if (!studioState.project) throw Error("Откройте проект");
-  await projectQueues.open(false, null, "analyze");
+  await (await getProjectQueues()).open(false, null, "analyze");
 });
 const knowledgeDialog = element("dialog");
 knowledgeDialog.id = "knowledgeDialog";

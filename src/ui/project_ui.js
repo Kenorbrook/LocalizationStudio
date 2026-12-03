@@ -449,7 +449,7 @@ mainAction.onclick = guard(async () => {
   } else if (job?.state === "paused") await $("resume").onclick();
   else if (job?.state === "running") await $("pause").onclick();
   else if (job?.state !== "queued")
-    await projectQueues.open(false, null, "translate");
+    await (await getProjectQueues()).open(false, null, "translate");
 });
 function updateTaskActions() {
   const active =
@@ -691,11 +691,17 @@ hiddenProjects.onclick = guard(async () => {
     request("hidden-projects"),
     request("completed-projects"),
   ]);
-  const list = lists.flat().sort((a, b) => a.name.localeCompare(b.name, "ru"));
+  const list = lists
+    .flat()
+    .sort(
+      (a, b) =>
+        (b.archived_at || 0) - (a.archived_at || 0) ||
+        a.name.localeCompare(b.name, "ru"),
+    );
   $("infoTitle").textContent = "Архив проектов";
-  $("infoContent").replaceChildren();
+  const cards = element("div", undefined, "project-archive-list");
   for (const p of list) {
-    const card = element("div", undefined, "error");
+    const card = element("article", undefined, "project-archive-card");
     const restore = element("button", "Вернуть в список");
     restore.dataset.restoreProject = p.id;
     restore.disabled = !!p.deleting;
@@ -707,28 +713,104 @@ hiddenProjects.onclick = guard(async () => {
       toast("Проект восстановлен с сохранённым прогрессом");
     });
     const remove = element("button", "Удалить из программы");
+    remove.className = "archive-remove";
     remove.onclick = guard(() => confirmProjectDeletion(p));
-    card.append(
-      remove,
-      element(
-        "strong",
-        p.name +
-          (p.deleting
-            ? " · удаление не завершено"
-            : p.active
-              ? " · задача работает"
-              : p.completed
-                ? " · перевод завершён"
-                : ""),
-      ),
-      element("p", p.root, "sub"),
-      restore,
+    const details = element("div", undefined, "archive-card-details");
+    const date = p.archived_at ? new Date(p.archived_at * 1000) : null;
+    const time = date
+      ? element("time", date.toLocaleDateString("ru-RU"))
+      : element("span", "Дата архивации неизвестна");
+    if (date) {
+      time.dateTime = date.toISOString();
+      time.title = date.toLocaleString("ru-RU");
+    }
+    const meta = element("div", undefined, "archive-card-meta sub");
+    meta.append(time);
+    const status = p.deleting
+      ? "Удаление не завершено"
+      : p.active
+        ? "Задача работает"
+        : p.completed
+          ? "Перевод завершён"
+          : "";
+    if (status) meta.append(element("span", status));
+    details.append(
+      element("h2", p.name),
+      meta,
+      element("p", p.root, "archive-path sub"),
     );
-    $("infoContent").append(card);
+    const actions = element("div", undefined, "archive-card-actions");
+    actions.append(restore, remove);
+    card.append(details, archiveCommentEditor(p), actions);
+    cards.append(card);
   }
-  if (!list.length) $("infoContent").append(element("p", "Архив пуст"));
+  if (!list.length) cards.append(element("p", "Архив пуст", "sub"));
+  $("infoContent").replaceChildren(cards);
   $("infoDialog").showModal();
+  $("infoContent").scrollTop = 0;
 });
+function archiveCommentEditor(project) {
+  const section = element("section", undefined, "archive-comment");
+  const note = element("p", undefined, "archive-note");
+  const edit = element("button", undefined, "archive-comment-edit");
+  const form = element("form", undefined, "archive-comment-form");
+  const label = element("label", "Комментарий");
+  const text = element("textarea");
+  text.id = `archiveComment${project.id}`;
+  text.rows = 3;
+  text.maxLength = 4000;
+  label.htmlFor = text.id;
+  const actions = element("div", undefined, "archive-card-actions");
+  const save = element("button", "Сохранить");
+  save.className = "primary";
+  const cancel = element("button", "Отмена");
+  cancel.type = "button";
+  const feedback = element("p", undefined, "archive-comment-error");
+  feedback.setAttribute("role", "alert");
+  feedback.hidden = true;
+  actions.append(save, cancel);
+  form.append(label, text, feedback, actions);
+  section.append(note, edit, form);
+  let comment = project.archive_comment || "";
+  function showEditor(open) {
+    form.hidden = !open;
+    edit.hidden = open || !!project.deleting;
+    note.hidden = open || !comment;
+    setText(note, comment);
+    setText(edit, comment ? "Изменить комментарий" : "Добавить комментарий");
+    if (!open) feedback.hidden = true;
+  }
+  edit.onclick = () => {
+    text.value = comment;
+    showEditor(true);
+    text.focus();
+  };
+  cancel.onclick = () => {
+    showEditor(false);
+    edit.focus();
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    save.disabled = cancel.disabled = text.readOnly = true;
+    feedback.hidden = true;
+    try {
+      const result = await request("archive-project-comment", {
+        project: project.id,
+        comment: text.value,
+      });
+      comment = result.comment;
+      showEditor(false);
+      edit.focus();
+    } catch (error) {
+      setText(feedback, error.message);
+      feedback.hidden = false;
+    } finally {
+      save.disabled = cancel.disabled = text.readOnly = false;
+    }
+  };
+  showEditor(false);
+  return section;
+}
 studioLifecycle.register(
   "refresh",
   "archiveRefresh",
@@ -793,12 +875,7 @@ studioLifecycle.register(
       !studioState.project ||
       !!studioState.snapshot?.counts?.empty ||
       !studioState.snapshot?.files?.length;
-    if (oldProject && oldProject !== studioState.project) {
-      studioState.file = studioState.offset = 0;
-      studioState.rows = [];
-      $("rows").replaceChildren();
-      if (studioState.snapshot.files.length)
-        studioState.file = studioState.snapshot.files[0].id;
+    if (!initial && oldProject && oldProject !== studioState.project) {
       showView("home");
     }
   },
@@ -815,15 +892,11 @@ const projectActivityIndicator = element(
 );
 projectActivityIndicator.id = "projectActivityIndicator";
 projectActivityIndicator.hidden = true;
-const manageProjects = element(
-  "button",
-  "Архив и управление проектами",
-  "ux-project-settings-button",
-);
+const manageProjects = element("button", "Архив и управление");
 manageProjects.id = "projectArchiveMenu";
 manageProjects.title = "Управление проектами";
 manageProjects.setAttribute("aria-label", "Управление проектами");
-projectPicker.append(projectActivityIndicator, $("projects"), manageProjects);
+projectPicker.append(projectActivityIndicator, $("projects"));
 const managerHeader = element("div", undefined, "project-manager-header");
 const managerTitle = element("h1", "Управление проектами");
 managerTitle.id = "projectManagerTitle";
@@ -858,7 +931,7 @@ managementGroup("Положение в списке", "Архив убирает
   hideProject,
   completeProject,
 ]);
-managementGroup("Другие проекты", "", [hiddenProjects]);
+managementGroup("Архив", "", [hiddenProjects]);
 managementGroup(
   "Удаление данных проекта",
   "Удаляет переводы, историю и настройки Studio. Папка игры сохраняется.",
@@ -891,27 +964,3 @@ for (const button of [
 ]) {
   button.addEventListener("click", () => archiveMenu.close(), true);
 }
-style.textContent += `
-.project-picker{display:flex;align-items:center;gap:8px;margin:10px 0 12px}
-#projectPulse:empty{display:none}
-#projectPulse:not(:empty){margin:0 0 10px;overflow-wrap:anywhere}
-.project-picker #projects{margin-top:0!important;width:0;flex:1;min-width:0}
-#projectArchiveMenu{margin-top:-10px}
-#projectManager{width:560px;max-width:calc(100vw - 40px);padding:0;overflow:hidden}
-#projectManager[open]{display:flex;flex-direction:column;max-height:85vh}
-.project-manager-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;border-bottom:1px solid var(--line);flex-shrink:0}
-.project-manager-header h1{margin:0;font-size:21px}
-#projectManagerClose{font-size:24px;line-height:1;padding:5px 11px}
-#projectManagerBody{padding:20px 24px;overflow:auto;min-height:0;scrollbar-gutter:stable}
-.manager-project{padding:14px 16px;border:1px solid var(--line);border-radius:9px;background:var(--appearance-field,#121b20);overflow-wrap:anywhere}
-.manager-project strong{display:block;margin-top:5px;font-size:16px}
-.manager-project p{margin:6px 0 0}
-.manager-group{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
-.manager-group h2{margin:0 0 8px}
-.manager-group p{margin:0 0 14px}
-.manager-actions{display:flex;flex-direction:column;gap:10px}
-.manager-actions button{width:100%;margin:0;text-align:left;padding:11px 14px}
-.manager-danger h2{color:var(--red)}
-.manager-danger button{border-color:var(--appearance-danger-text,#694448);background:var(--appearance-raised,#30252a)}
-.project-manager-footer{padding:14px 24px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;flex-shrink:0}
-`;

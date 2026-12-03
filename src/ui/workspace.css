@@ -151,6 +151,25 @@ body #projectPicker {
   position: relative;
   margin: 8px 0 10px;
 }
+#projectPicker #projects {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  text-overflow: ellipsis;
+}
+#projectArchiveMenu {
+  width: 100%;
+  margin: 0 0 8px;
+  text-align: left;
+}
+#projectPulse:empty {
+  display: none;
+}
+#projectPulse:not(:empty) {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
 .project-status-dot {
   position: absolute;
   z-index: 1;
@@ -1084,26 +1103,31 @@ body #toast {
   }
 }
 
-#projectLoading {
-  display: none;
-}
 body[data-switching-project] .center > :not(#projectLoading),
 body[data-switching-project] .right,
 body[data-switching-project] #projectPicker ~ *,
 body[data-switching-project] #activeProjectJob {
   visibility: hidden;
 }
-body[data-switching-project] #projectLoading {
+#projectLoading:not([hidden]) {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  position: sticky;
-  top: 0;
-  padding-block: 1rem;
-  font-weight: 600;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   overflow-wrap: anywhere;
 }
-#projectLoading::before {
+#projectLoadingStage {
+  margin-top: 4px;
+}
+#projectLoadingElapsed {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+body[data-switching-project] #projectLoading::before {
   content: "";
   flex: 0 0 auto;
   width: 1em;
@@ -1119,7 +1143,123 @@ body[data-switching-project] #projectLoading {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #projectLoading::before {
+  body[data-switching-project] #projectLoading::before {
     animation: none;
   }
+}
+
+#projectManager {
+  width: min(560px, calc(100vw - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+#projectManager[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+}
+.project-manager-header,
+.project-manager-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  flex-shrink: 0;
+}
+.project-manager-header {
+  border-bottom: 1px solid var(--line);
+}
+.project-manager-header h1 {
+  margin: 0;
+  font-size: 21px;
+}
+#projectManagerClose {
+  font-size: 24px;
+  line-height: 1;
+  padding: 5px 11px;
+}
+#projectManagerBody {
+  display: grid;
+  gap: 16px;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow: auto;
+}
+.manager-project,
+.project-archive-card {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--appearance-field, #121b20);
+  overflow-wrap: anywhere;
+}
+.manager-project p,
+.manager-group p,
+.archive-path {
+  margin: 5px 0 0;
+}
+.manager-group {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.manager-group h2,
+.project-archive-card h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.manager-actions,
+.archive-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.manager-actions {
+  margin-top: 10px;
+}
+.manager-danger h2,
+.manager-danger button,
+.archive-remove,
+.archive-comment-error {
+  color: var(--red);
+}
+.project-manager-footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+.project-archive-list,
+.project-archive-card {
+  display: grid;
+  gap: 12px;
+}
+.archive-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 5px;
+}
+.archive-card-details {
+  min-width: 0;
+}
+.archive-comment {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.archive-note {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.archive-comment-form {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.archive-comment-form textarea {
+  width: 100%;
+  min-height: 70px;
+  resize: vertical;
+}
+.archive-comment-error {
+  margin: 0;
 }

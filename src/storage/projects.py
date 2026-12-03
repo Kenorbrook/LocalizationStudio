@@ -22,10 +22,12 @@ class ProjectsRepository:
                 status = "restored" if existing["hidden"] else "existing"
                 if status == "restored":
                     db.execute(
-                        "UPDATE projects SET hidden=0,completed=0,keep_visible=1 WHERE id=?",
+                        "UPDATE projects SET hidden=0,completed=0,keep_visible=1,archived_at=NULL WHERE id=?",
                         (existing["id"],),
                     )
-                    project.update(hidden=0, completed=0, keep_visible=1)
+                    project.update(
+                        hidden=0, completed=0, keep_visible=1, archived_at=None
+                    )
                 return (project, status) if with_status else project
             pid = self.database.next_id(db, "projects")
             db.execute(
@@ -40,8 +42,12 @@ class ProjectsRepository:
     def hide_project(self, pid, hidden=True):
         with self.database.connect() as db:
             if not db.execute(
-                "UPDATE projects SET hidden=?,completed=0,keep_visible=1 WHERE id=? AND deleting=0",
-                (int(hidden), pid),
+                """UPDATE projects
+                   SET hidden=:hidden,completed=0,keep_visible=1,
+                       archived_at=CASE WHEN NOT :hidden THEN NULL
+                                        WHEN hidden THEN archived_at ELSE unixepoch() END
+                   WHERE id=:pid AND deleting=0""",
+                {"hidden": int(hidden), "pid": pid},
             ).rowcount:
                 raise ValueError("Проект не найден")
         return {"ok": True}
@@ -52,7 +58,7 @@ class ProjectsRepository:
                 "UPDATE projects SET keep_visible=0 WHERE EXISTS(SELECT 1 FROM files f JOIN records r ON r.file=f.id WHERE f.project=projects.id AND r.status='empty')"
             )
             db.execute(
-                "UPDATE projects SET hidden=1,completed=1 WHERE id<>? AND hidden=0 AND keep_visible=0 AND deleting=0 AND EXISTS(SELECT 1 FROM jobs completed_job WHERE completed_job.project=projects.id AND completed_job.stage='translate' AND completed_job.state='done') AND EXISTS(SELECT 1 FROM files f JOIN records r ON r.file=f.id WHERE f.project=projects.id) AND NOT EXISTS(SELECT 1 FROM files f JOIN records r ON r.file=f.id WHERE f.project=projects.id AND r.status='empty') AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.project=projects.id AND j.state IN ('queued','running','paused','waiting','held'))",
+                "UPDATE projects SET hidden=1,completed=1,archived_at=unixepoch() WHERE id<>? AND hidden=0 AND keep_visible=0 AND deleting=0 AND EXISTS(SELECT 1 FROM jobs completed_job WHERE completed_job.project=projects.id AND completed_job.stage='translate' AND completed_job.state='done') AND EXISTS(SELECT 1 FROM files f JOIN records r ON r.file=f.id WHERE f.project=projects.id) AND NOT EXISTS(SELECT 1 FROM files f JOIN records r ON r.file=f.id WHERE f.project=projects.id AND r.status='empty') AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.project=projects.id AND j.state IN ('queued','running','paused','waiting','held'))",
                 (editing_project,),
             )
 
@@ -69,10 +75,24 @@ class ProjectsRepository:
             if not total or empty:
                 raise ValueError("В проекте ещё есть строки без перевода")
             db.execute(
-                "UPDATE projects SET hidden=1,completed=1,keep_visible=0 WHERE id=?",
+                """UPDATE projects SET hidden=1,completed=1,keep_visible=0,
+                   archived_at=CASE WHEN hidden THEN archived_at ELSE unixepoch() END
+                   WHERE id=?""",
                 (pid,),
             )
         return {"ok": True}
+
+    def set_archive_comment(self, pid, comment):
+        if not isinstance(comment, str) or len(comment) > 4000:
+            raise ValueError("Комментарий должен содержать не более 4000 символов")
+        comment = comment.strip()
+        with self.database.connect() as db:
+            if not db.execute(
+                "UPDATE projects SET archive_comment=? WHERE id=? AND hidden=1 AND deleting=0",
+                (comment, pid),
+            ).rowcount:
+                raise ValueError("Проект не найден в архиве")
+        return {"comment": comment}
 
     def completed_projects(self):
         with self.database.connect() as db:

@@ -20,6 +20,70 @@ void (async () => {
       !button.getClientRects().length
     )
       throw Error("Archive button is not visible beside projects");
+    const picker = $("projects").getBoundingClientRect();
+    const archiveButton = button.getBoundingClientRect();
+    if (
+      picker.width < 120 ||
+      Math.abs(picker.width - archiveButton.width) > 2 ||
+      archiveButton.top < picker.bottom
+    )
+      throw Error(
+        "Project selector and archive button do not have full separate rows",
+      );
+    const other = studioState.snapshot.projects.find((p) => p.id !== expected);
+    {
+      const fetchBefore = window.fetch;
+      let rejectState;
+      window.fetch = (url, options) =>
+        url.startsWith(`/api/state?project=${other.id}&`)
+          ? new Promise((resolve, reject) => {
+              rejectState = reject;
+            })
+          : fetchBefore(url, options);
+      try {
+        const opening = switchProject(other.id);
+        if ($("projectLoading").hidden || !$("projectLoadingStage").textContent)
+          throw Error("Opening stage is missing");
+        rejectState(Error("Fixture state error"));
+        await opening;
+        if (
+          studioState.project !== expected ||
+          document.body.dataset.switchingProject ||
+          $("retryProjectLoad").hidden ||
+          !$("projectLoadingStage").textContent.includes("Fixture state error")
+        )
+          throw Error("Failed project opening blocked the existing workspace");
+      } finally {
+        window.fetch = fetchBefore;
+      }
+      let releaseConnections;
+      const detailsGate = new Promise(
+        (resolve) => (releaseConnections = resolve),
+      );
+      window.fetch = async (url, options) => {
+        if (url === "/api/connections") await detailsGate;
+        return fetchBefore(url, options);
+      };
+      try {
+        await Promise.race([
+          $("retryProjectLoad").onclick(),
+          new Promise((_, reject) =>
+            setTimeout(
+              () => reject(Error("Project waited for ancillary connections")),
+              2500,
+            ),
+          ),
+        ]);
+        if (studioState.project !== other.id || !$("projectLoading").hidden)
+          throw Error(
+            "Retry did not open the project before ancillary details",
+          );
+      } finally {
+        window.fetch = fetchBefore;
+        releaseConnections();
+      }
+      await switchProject(expected);
+    }
     const root = studioState.snapshot.projects.find(
       (p) => p.id === expected,
     ).root;
@@ -33,6 +97,23 @@ void (async () => {
       )
     )
       throw Error("Archived project still appears");
+    await $("hiddenProjects").onclick();
+    let comment = $(`archiveComment${expected}`);
+    const card = comment.closest(".project-archive-card");
+    if (!card.querySelector("time")?.dateTime)
+      throw Error("Archived project has no date");
+    card.querySelector(".archive-comment-edit").click();
+    comment.value = "Neutral archive comment";
+    await comment.form.onsubmit(new Event("submit", { cancelable: true }));
+    $("infoDialog").close();
+    await $("hiddenProjects").onclick();
+    comment = $(`archiveComment${expected}`);
+    if (
+      comment.closest(".project-archive-card").querySelector(".archive-note")
+        .textContent !== "Neutral archive comment"
+    )
+      throw Error("Archive comment did not persist");
+    $("infoDialog").close();
     $("newProject").click();
     $("rootPath").value = root;
     await $("openProject").onclick();

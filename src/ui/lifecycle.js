@@ -15,8 +15,16 @@ const studioLifecycle = (() => {
     for (const callback of hooks.get(phase)?.values() || []) callback(context);
   }
   async function refresh(context) {
-    for (const callback of hooks.get("refresh")?.values() || [])
-      await callback(context);
+    let failure;
+    for (const callback of hooks.get("refresh")?.values() || []) {
+      if (context.isCurrent && !context.isCurrent()) return;
+      try {
+        await callback(context);
+      } catch (error) {
+        failure ||= error;
+      }
+    }
+    if (failure && (!context.isCurrent || context.isCurrent())) throw failure;
   }
   function render(data, quiet) {
     for (const callback of hooks.get("render")?.values() || [])
