@@ -161,6 +161,24 @@ window.projectQueues ??= (() => {
     }),
   );
   const tuningDetails = element("details");
+  const localPreset = element("select");
+  localPreset.id = "queueLocalPreset";
+  const localPresetField = field("Пресет локальной модели", localPreset);
+  const localProfiles = [
+    { name: "Минимальный", context: 1024, output: 256 },
+    { name: "Компактный", context: 2048, output: 512 },
+    { name: "Экономный", context: 4096, output: 512 },
+    { name: "Сбалансированный", context: 8192, output: 1024 },
+    { name: "Расширенный", context: 16384, output: 2048 },
+    { name: "Большой", context: 32768, output: 4096 },
+  ];
+  const tokenLists = {};
+  for (const key of ["context", "max_output"]) {
+    const list = element("datalist");
+    list.id = "queueTokenOptions_" + key;
+    tokenLists[key] = list;
+    tuningDetails.append(list);
+  }
   const cloudTuning = element("select");
   cloudTuning.append(
     option("auto", "Автоматически"),
@@ -176,6 +194,7 @@ window.projectQueues ??= (() => {
   ];
   tuningDetails.append(
     element("summary", "Контекст и лимиты"),
+    localPresetField,
     cloudTuningField,
     tuningSummary,
     tuning,
@@ -404,7 +423,75 @@ window.projectQueues ??= (() => {
       context_after: 8,
     };
   }
+  function syncLocalPreset() {
+    const current = localProfiles.find(
+      (p) =>
+        p.context === inputs.context.input.valueAsNumber &&
+        p.output === inputs.max_output.input.valueAsNumber,
+    );
+    localPreset.value = String(current?.context || "");
+    if (localPreset.selectedIndex < 0) localPreset.value = "";
+  }
+  function tokenOptions(key, min, max) {
+    const options = [];
+    for (let value = min; value <= max; value *= 2)
+      options.push(option(value, value.toLocaleString("ru-RU")));
+    tokenLists[key].replaceChildren(...options);
+  }
+  function renderLocalPresets() {
+    const local = executor.value.startsWith("local:");
+    localPresetField.hidden = !local;
+    for (const [key, list] of Object.entries(tokenLists)) {
+      if (local) inputs[key].input.setAttribute("list", list.id);
+      else inputs[key].input.removeAttribute("list");
+    }
+    if (!local) return;
+    const limit = Math.min(
+      ggufContexts[executor.value.slice(6)] ?? 131072,
+      131072,
+    );
+    const profiles = localProfiles.filter((p) => p.context <= limit);
+    const recommended = profiles.filter((p) => p.context <= 8192).at(-1);
+    localPreset.replaceChildren(
+      option("", "Свои значения"),
+      ...profiles.map((p) =>
+        option(
+          p.context,
+          p.name +
+            (p === recommended ? " ★" : "") +
+            " · " +
+            p.context.toLocaleString("ru-RU") +
+            " / " +
+            p.output.toLocaleString("ru-RU") +
+            (p === recommended ? " (рекомендуется)" : ""),
+        ),
+      ),
+    );
+    localPreset.disabled = executor.disabled || !profiles.length;
+    tokenOptions("context", 1024, limit);
+    tokenOptions(
+      "max_output",
+      128,
+      Math.min(65536, inputs.context.input.valueAsNumber / 2),
+    );
+    syncLocalPreset();
+  }
+  localPreset.onchange = () => {
+    const profile = localProfiles.find((p) => p.context === +localPreset.value);
+    if (!profile) {
+      inputs.context.input.focus();
+      return;
+    }
+    inputs.context.input.value = profile.context;
+    inputs.max_output.input.value = profile.output;
+    renderLocalPresets();
+  };
+  inputs.context.input.oninput = () => {
+    if (executor.value.startsWith("local:")) renderLocalPresets();
+  };
+  inputs.max_output.input.oninput = syncLocalPreset;
   function renderTuning() {
+    renderLocalPresets();
     const recommended = chosenConnection() && cloudTuning.value === "auto";
     cloudTuningField.hidden = !chosenConnection();
     tuningSummary.hidden = !recommended;

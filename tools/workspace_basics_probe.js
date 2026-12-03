@@ -584,7 +584,7 @@ void (async () => {
       state: "paused",
       stage: "review",
       provider: "local",
-      settings: JSON.stringify({ model: "local-fixture" }),
+      settings: JSON.stringify({ model: "local-fixture", context: 16000, max_output: 4096 }),
       done: 1,
       total: 3,
       current: null,
@@ -592,7 +592,10 @@ void (async () => {
       retry_at: 0,
     };
     request = async (path, body) => {
-      if (path === "models") return { online: true, models: ["local-fixture"] };
+      if (path === "models") return {
+        online: true, models: ["local-fixture", "gguf:fixture"],
+        gguf: { "gguf:fixture": "Fixture" }, gguf_context: { "gguf:fixture": 4096 },
+      };
       if (path === "parallel-job") {
         newTaskPayload = body;
         return { job: 99 };
@@ -622,12 +625,28 @@ void (async () => {
           ),
         "parallel launch offers separate local and API executors",
       );
+      const preset = $("queueLocalPreset");
+      executor.value = "local:gguf:fixture";
+      executor.onchange();
+      check([...preset.options].every(o => +o.value <= 4096) &&
+        preset.querySelector('[value="4096"]').text.includes("рекомендуется"),
+        "GGUF recommendations fit its configured window");
       executor.value = "local:local-fixture";
       $("queueSourceLanguage").value = "German";
       executor.onchange();
+      preset.value = "8192";
+      preset.onchange();
+      const ctx = parallelForm.querySelector('[list="queueTokenOptions_context"]');
+      const output = parallelForm.querySelector('[list="queueTokenOptions_max_output"]');
+      check(!preset.closest("label").hidden && ctx.value === "8192" && output.value === "1024" &&
+        [...ctx.list.options].some(o => o.value === "16384") &&
+        [...output.list.options].some(o => o.value === "2048"),
+        "local preset fills both fields and offers independent token choices");
       await parallelForm.onsubmit(new Event("submit", { cancelable: true }));
       check(
         newTaskPayload.stage === "review" &&
+          newTaskPayload.settings.context === 8192 &&
+          newTaskPayload.settings.max_output === 1024 &&
           newTaskPayload.settings.source_language === "German" &&
           $("queueTargetLanguage").tagName === "SELECT" &&
           newTaskPayload.settings.model === "local-fixture" &&
@@ -673,6 +692,14 @@ void (async () => {
       const closedBounds = bounds();
       await more.onclick();
       const reviewOptions = $("parallelQueueDialog");
+      check(preset.value === "" && ctx.value === "16000" && output.value === "4096",
+        "opening an existing local queue preserves custom values");
+      preset.value = "16384";
+      preset.onchange();
+      output.value = "1800";
+      output.dispatchEvent(new Event("input"));
+      check(preset.value === "" && ctx.value === "16384" && output.value === "1800",
+        "editing a preset retains the custom token pair");
       check(
         reviewOptions.open &&
           bounds().every((value, index) => value === closedBounds[index]) &&
@@ -734,7 +761,8 @@ void (async () => {
         .find((item) => item.textContent.includes("Параметры модели API"))
         .querySelector("select");
       check(
-        contextMode.value === "auto" && outputLimit.disabled,
+        contextMode.value === "auto" && outputLimit.disabled &&
+          preset.closest("label").hidden && !outputLimit.list,
         "new API queues select recommended context automatically",
       );
       contextMode.value = "manual";
