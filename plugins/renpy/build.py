@@ -49,17 +49,19 @@ def build_plan(store, project, state, home, mode):
             "SELECT count(*) FROM record_marks m JOIN records r ON r.id=m.record JOIN files f ON f.id=r.file WHERE f.project=?",
             (project,),
         ).fetchone()[0]
-    if (
-        not files
-        or not records
-        or any(r["status"] == "empty" or not r["text"] for r in records)
-    ):
+    if not files or not records or any(r["status"] == "empty" for r in records):
         raise ValueError("Сначала завершите перевод всех подготовленных строк")
     if errors or marks:
         raise ValueError("Сначала разберите ошибки, ручную проверку и брак проекта")
     if any(r["status"] == "translated" and not r["manual"] for r in records):
         raise ValueError("Сначала выполните локальную редактуру переведённых строк")
     for record in records:
+        if (
+            record["status"] == "preserved"
+            and record["source"] == record["text"]
+            and not record["source"].strip()
+        ):
+            continue
         validate(record["source"], record["text"])
     output = {}
     temporary = guard(Path(home) / "exports" / uuid.uuid4().hex)

@@ -39,7 +39,7 @@ class RecordsRepository:
             r = db.execute("SELECT * FROM records WHERE id=?", (rid,)).fetchone()
             if not r or r["revision"] != revision:
                 raise ValueError("Строка изменилась; обновите её")
-            if not r["source"].strip():
+            if not r["source"].strip() and (kind != "symbols" or r["text"].strip()):
                 raise ValueError("Пустая строка")
             if db.execute(
                 "SELECT 1 FROM jobs j JOIN queue q ON q.job=j.id WHERE j.state='running' AND j.current=? AND q.record=? AND q.state='pending' AND j.id<>?",
@@ -93,14 +93,14 @@ class RecordsRepository:
                 ),
             )
             pending = db.execute(
-                "SELECT job FROM queue WHERE record=? AND state='pending' AND job<>?",
+                "SELECT q.job FROM queue q JOIN jobs j ON j.id=q.job WHERE q.record=? AND q.state='pending' AND q.job<>? AND j.state IN ('queued','running','paused','waiting','held')",
                 (rid, worker_job or -1),
             ).fetchall()
-            db.execute(
-                "UPDATE queue SET state='done' WHERE record=? AND state='pending' AND job<>?",
-                (rid, worker_job or -1),
-            )
             for job in pending:
+                db.execute(
+                    "UPDATE queue SET state='done' WHERE record=? AND job=?",
+                    (rid, job[0]),
+                )
                 db.execute("UPDATE jobs SET done=done+1 WHERE id=?", (job[0],))
             db.execute("UPDATE errors SET resolved=1 WHERE record=?", (rid,))
         return self.record(rid)
@@ -167,6 +167,7 @@ class RecordsRepository:
             kind = (
                 "symbols"
                 if symbolic(r["source"])
+                or (not r["source"].strip() and not r["text"].strip())
                 else "foreign" if locator.get("preserve_original") is True else ""
             )
             if kind:
@@ -181,6 +182,8 @@ class RecordsRepository:
                         else ""
                     )
                 )
+                if not r["source"].strip():
+                    reason = "Пустая или пробельная строка оригинала сохранена"
                 try:
                     self.preserve(r["id"], r["revision"], kind, reason)
                 except ValueError:

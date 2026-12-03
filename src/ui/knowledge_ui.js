@@ -20,7 +20,6 @@ const autoKnowledgeLabel = element("label");
 const autoKnowledge = element("input");
 autoKnowledge.id = "analyze_before_translate";
 autoKnowledge.type = "checkbox";
-autoKnowledge.checked = true;
 autoKnowledge.style.width = "auto";
 autoKnowledgeLabel.append(
   autoKnowledge,
@@ -55,7 +54,7 @@ studioLifecycle.register("refresh", "knowledgeProjectSettings", () => {
   );
   const values = JSON.parse(p?.settings || "{}");
   useKnowledge.checked = values.use_project_knowledge !== false;
-  autoKnowledge.checked = values.analyze_before_translate !== false;
+  autoKnowledge.checked = values.analyze_before_translate === true;
 });
 analyzeKnowledge.onclick = guard(async () => {
   if (!studioState.project) throw Error("Откройте проект");

@@ -4,6 +4,7 @@ from pathlib import Path
 from serialization import now, dump
 from validation import validate
 from extraction import extract
+from formats.renpy import style_only
 
 
 class FilesRepository:
@@ -18,6 +19,8 @@ class FilesRepository:
             try:
                 records, original, kind = extract(p)
                 if not records:
+                    if kind == "renpy" and style_only(original):
+                        continue
                     raise ValueError("Диалоги или строки не найдены")
                 digest = hashlib.sha256(original.encode()).hexdigest()
                 with self.database.connect() as db:
@@ -109,7 +112,11 @@ class FilesRepository:
         if f["kind"] == "renpy" and "/tl/" in p.as_posix():
             lines = f["original"].splitlines(keepends=True)
             for r in records:
-                if r["status"] == "empty":
+                if r["status"] == "empty" or (
+                    r["status"] == "preserved"
+                    and r["source"] == r["text"]
+                    and not r["source"].strip()
+                ):
                     continue
                 validate(r["source"], r["text"])
                 loc = json.loads(r["locator"])

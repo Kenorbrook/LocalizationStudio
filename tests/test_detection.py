@@ -37,6 +37,10 @@ class DetectionTests(unittest.TestCase):
             "game/tl/russian/script.rpy",
             'translate russian greeting:\n    # e "Hello."\n    e "Привет."\n',
         )
+        styles = self.file(
+            "game/tl/russian/fonts.rpy",
+            '# Cyrillic font\ntranslate russian style default:\n    font "example.otf"\n',
+        )
         self.file(
             "game/screens.rpy",
             'screen preferences():\n    textbutton "English" action Language(None)\n    textbutton "Русский" action Language("russian")\n',
@@ -48,6 +52,7 @@ class DetectionTests(unittest.TestCase):
         self.assertEqual(r["languages"], ["russian"])
         self.assertEqual(len(r["language_actions"]), 2)
         self.assertFalse(r["capabilities"]["add_language_menu"])
+        self.assertEqual(self.store.import_files(self.pid, [styles])["errors"], [])
 
     def test_archive_only_renpy_is_reported_without_import(self):
         self.file("renpy/__init__.py", "")

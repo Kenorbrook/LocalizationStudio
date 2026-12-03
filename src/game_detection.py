@@ -4,6 +4,7 @@ import codecs, csv, io, json, os, re, time
 from collections import Counter
 from pathlib import Path
 from core import dump, now
+from formats.renpy import style_only
 
 SKIP = {
     "renpy",
@@ -163,6 +164,9 @@ def probe(path, relative, size):
                 text,
             )
         )
+        if "tl" in parts and not truncated and style_only(text):
+            item["supported"] = False
+            item["reason"] = "Настройки стилей Ren’Py без строк для перевода"
         item["language_actions"] = list(
             dict.fromkeys(
                 re.findall(

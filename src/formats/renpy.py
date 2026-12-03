@@ -5,6 +5,17 @@ from serialization import dump
 from formats.literals import SPAN, literal
 from localize import source_scene_map
 
+STYLE_TRANSLATION = re.compile(r"translate\s+\w+\s+style\s+\w+\s*:\s*(?:#.*)?")
+
+
+def style_only(text):
+    headers = [
+        line
+        for line in text.splitlines()
+        if line.strip() and not line.startswith(("#", " ", "\t"))
+    ]
+    return bool(headers) and all(STYLE_TRANSLATION.fullmatch(line) for line in headers)
+
 
 def parse(path, text):
     suffix = path.suffix.lower()

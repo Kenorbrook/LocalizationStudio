@@ -66,6 +66,27 @@ class PreservationTests(unittest.TestCase):
             records(self.store, rows[1]["file"])["rows"][1]["preserve_kind"], "foreign"
         )
 
+    def test_blank_renpy_original_is_preserved_and_exports_unchanged(self):
+        path = self.root / "game" / "tl" / "russian" / "script.rpy"
+        path.parent.mkdir(parents=True)
+        original = 'translate russian strings:\n    old " "\n    new " "\n\n    old "Hello"\n    new ""\n'
+        path.write_text(original, encoding="utf-8")
+        self.assertEqual(self.store.import_files(self.pid, [path])["added"], 2)
+        with self.store.db() as db:
+            rows = db.execute("SELECT * FROM records ORDER BY position").fetchall()
+        self.assertEqual([row["status"] for row in rows], ["preserved", "empty"])
+        job = self.store.create_job(self.pid, "translate", "local", {})
+        with self.store.db() as db:
+            self.assertEqual(
+                db.execute("SELECT record FROM queue WHERE job=?", (job,)).fetchone()[
+                    0
+                ],
+                rows[1]["id"],
+            )
+        destination = self.root / "export.rpy"
+        self.store.export(rows[0]["file"], destination)
+        self.assertEqual(destination.read_text(encoding="utf-8"), original)
+
     def test_automatic_preservation_restores_translation_without_clearing_human_flag(
         self,
     ):
