@@ -52,7 +52,13 @@ void (async () => {
     check(document.querySelector(".center").getAttribute("aria-busy") === "true" &&
       getComputedStyle($("projectDashboard")).visibility === "hidden",
       "old dashboard is hidden immediately");
+    check($("projectLoading").textContent.includes("Second") &&
+      $("projectLoading").getBoundingClientRect().height > 0 &&
+      getComputedStyle($("projectLoading"), "::before").content !== "none",
+      "selected project has a visible loading indicator");
     await switching;
+    check(getComputedStyle($("projectLoading")).display === "none",
+      "loading indicator disappears after navigation");
     releaseOld();
     await delayed;
     request = previousRequest;

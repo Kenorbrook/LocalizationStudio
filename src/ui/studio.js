@@ -149,7 +149,13 @@ let projectGeneration = 0;
 async function switchProject(id, name) {
   ++projectGeneration;
   document.body.dataset.switchingProject = "yes";
-  center.dataset.loadingProject = name || "Загрузка проекта…";
+  const projectName =
+    name || studioState.snapshot?.projects.find((item) => item.id === id)?.name;
+  setText(
+    "projectLoading",
+    projectName ? `Открываем проект «${projectName}»…` : "Открываем проект…",
+  );
+  center.scrollTop = 0;
   center.setAttribute("aria-busy", "true");
   studioLifecycle.notify("projectNavigation");
   studioState.project = id;
@@ -305,8 +311,6 @@ async function refreshState(initial = false) {
   if (document.body.dataset.switchingProject) {
     updateProjectScreen();
     studioLifecycle.notify("navigate", { mode: studioState.viewMode });
-    delete document.body.dataset.switchingProject;
-    center.removeAttribute("aria-busy");
   }
   const r = studioState.job?.current
     ? await request("current?id=" + studioState.job.current)
@@ -878,6 +882,13 @@ async function refresh(initial = false) {
   await refreshState(initial);
   if (generation !== projectGeneration) return;
   await studioLifecycle.refresh({ initial, previousProject });
+  if (
+    generation === projectGeneration &&
+    document.body.dataset.switchingProject
+  ) {
+    delete document.body.dataset.switchingProject;
+    center.removeAttribute("aria-busy");
+  }
 }
 function renderRows(data, quiet = false) {
   renderRecordCards(data, quiet);

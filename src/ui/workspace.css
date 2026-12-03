@@ -1084,14 +1084,42 @@ body #toast {
   }
 }
 
-body[data-switching-project] .center > *,
+#projectLoading {
+  display: none;
+}
+body[data-switching-project] .center > :not(#projectLoading),
 body[data-switching-project] .right,
 body[data-switching-project] #projectPicker ~ *,
 body[data-switching-project] #activeProjectJob {
   visibility: hidden;
 }
-body[data-switching-project] .center::before {
-  content: attr(data-loading-project);
-  font-size: 1.5rem;
-  font-weight: bold;
+body[data-switching-project] #projectLoading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  position: sticky;
+  top: 0;
+  padding-block: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#projectLoading::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: project-loading-spin 0.85s linear infinite;
+}
+@keyframes project-loading-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #projectLoading::before {
+    animation: none;
+  }
 }
