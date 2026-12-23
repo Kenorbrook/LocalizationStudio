@@ -4,7 +4,7 @@ import ctypes, json, os, ssl, subprocess, time, urllib.request, urllib.error
 import re
 from ctypes import wintypes
 from urllib.parse import urlparse
-from validation import TOKEN, TOKEN_MISMATCH, TokenMismatch
+from validation import TOKEN, TOKEN_MISMATCH, TokenMismatch, restore_line_breaks
 from core import POLICY_PATH, SHARED, dump, validate
 from speaker_context import GUIDANCE, project_rules
 from long_text import estimate_tokens, OutputTruncated, RequestTooLarge
@@ -714,6 +714,8 @@ def _process_record_direct(provider, stage, entry):
             if any(ch in leading + trailing for ch in "\r\n\t"):
                 text = leading + text.strip() + trailing
         text, letter_changes = normalize(text)
+        before_wrap = text
+        text = restore_line_breaks(source, text)
         error = check(entry["english"], text)
         repaired = False
         if (
@@ -765,6 +767,8 @@ def _process_record_direct(provider, stage, entry):
                     "text"
                 )
                 text, letter_changes = normalize(text)
+                before_wrap = text
+                text = restore_line_breaks(source, text)
                 error = check(entry["english"], text)
             except (OutputTruncated, RequestTooLarge):
                 raise
@@ -784,6 +788,8 @@ def _process_record_direct(provider, stage, entry):
             failure.candidate = text if isinstance(text, str) else ""
             raise failure
         reasons = []
+        if text != before_wrap:
+            reasons.append("Восстановлены пропущенные переносы строк по границам слов")
         if repaired:
             reasons.append(
                 "Автоисправлено смешение алфавитов; перевод проверен повторно"

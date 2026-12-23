@@ -38,3 +38,39 @@ def validate(source, text):
     error = refusal_error(source, text)
     if error:
         raise ValueError(error)
+
+
+def restore_line_breaks(source, text):
+    """Replace ordinary spaces with missing dialogue wraps, keeping existing breaks."""
+    if not isinstance(text, str) or "\n" not in source:
+        return text
+    original = source.strip()
+    body = text.strip()
+    if not body or any(ch in source + text for ch in "\r\t"):
+        return text
+    missing = original.count("\n") - body.count("\n")
+    if (
+        missing <= 0
+        or original.count("\n") > 32
+        or re.search(r"\n *\n", original + "\0" + body)
+    ):
+        return text
+    if TOKEN.search(original) or TOKEN.search(body) or refusal_error(source, text):
+        return text
+
+    # Match surviving newlines first. Measure positions in the complete utterance.
+    targets = [
+        m.start() * len(body) / len(original) for m in re.finditer("\n", original)
+    ]
+    for match in re.finditer("\n", body):
+        targets.remove(min(targets, key=lambda x: abs(x - match.start())))
+    spaces = [m.start() for m in re.finditer(r"(?<=\S) (?=\S)", body)]
+    if len(spaces) < missing:
+        return text
+    chars = list(body)
+    for target in targets:
+        pos = min(spaces, key=lambda x: abs(x - target))
+        chars[pos] = "\n"
+        spaces.remove(pos)
+    start = len(text) - len(text.lstrip())
+    return text[:start] + "".join(chars) + text[start + len(body) :]
