@@ -44,20 +44,32 @@ def restore_line_breaks(source, text):
     """Replace ordinary spaces with missing dialogue wraps, keeping existing breaks."""
     if not isinstance(text, str) or "\n" not in source:
         return text
+    if "\t" in source + text or re.search(r"\r(?!\n)", source + text):
+        return text
     original = source.strip()
     body = text.strip()
-    if not body or any(ch in source + text for ch in "\r\t"):
+    breaks = re.findall(r"\r?\n *", original)
+    if not body or not 1 <= len(breaks) <= 32 or body.count("\n") > len(breaks):
         return text
-    missing = original.count("\n") - body.count("\n")
-    if (
-        missing <= 0
-        or original.count("\n") > 32
-        or re.search(r"\n *\n", original + "\0" + body)
-    ):
+    if re.search(r"\n *\r?\n", original + "\0" + body):
         return text
     if TOKEN.search(original) or TOKEN.search(body) or refusal_error(source, text):
         return text
 
+    # Match logical lines independently of Windows CRLF and continuation indentation.
+    flat = re.sub(r"\r?\n *", "\n", body)
+    if flat.count("\n") < len(breaks):
+        flat = _insert_wraps(re.sub(r"\r?\n *", "\n", original), flat)
+        if flat.count("\n") != len(breaks):
+            return text
+    separators = iter(breaks)
+    restored = re.sub("\n", lambda _: next(separators), flat)
+    start = len(text) - len(text.lstrip())
+    return text[:start] + restored + text[start + len(body) :]
+
+
+def _insert_wraps(original, body):
+    missing = original.count("\n") - body.count("\n")
     # Match surviving newlines first. Measure positions in the complete utterance.
     targets = [
         m.start() * len(body) / len(original) for m in re.finditer("\n", original)
@@ -66,11 +78,23 @@ def restore_line_breaks(source, text):
         targets.remove(min(targets, key=lambda x: abs(x - match.start())))
     spaces = [m.start() for m in re.finditer(r"(?<=\S) (?=\S)", body)]
     if len(spaces) < missing:
-        return text
+        return body
     chars = list(body)
     for target in targets:
         pos = min(spaces, key=lambda x: abs(x - target))
         chars[pos] = "\n"
         spaces.remove(pos)
-    start = len(text) - len(text.lstrip())
-    return text[:start] + "".join(chars) + text[start + len(body) :]
+    return "".join(chars)
+
+
+def restore_dialogue_quotes(source, text):
+    """Only restore unambiguous outer WS2 quotes, never infer inline spans."""
+    quote = r"\d"
+    if source.startswith(quote) and source.endswith(quote) and source.count(quote) == 2:
+        if quote not in text and text.strip() and "\\" not in text:
+            if text.startswith("«") and text.endswith("»") and text[1:-1].strip():
+                return quote + text[1:-1] + quote
+            if text.startswith('"') and text.endswith('"') and text[1:-1].strip():
+                return quote + text[1:-1] + quote
+            return quote + text + quote
+    return text

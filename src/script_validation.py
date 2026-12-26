@@ -56,6 +56,9 @@ class ScriptRepairFailed(ValueError):
 
 
 def mixed_script_word(source, text):
+    if source.count(r"\d") == text.count(r"\d") == 2:
+        source = source.replace(r"\d", " ")
+        text = text.replace(r"\d", " ")
     original = set(WORDS.findall(TOKEN.sub("", source)))
     for word in WORDS.findall(TOKEN.sub("", text)):
         if (

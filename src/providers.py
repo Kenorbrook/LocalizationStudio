@@ -4,7 +4,13 @@ import ctypes, json, os, ssl, subprocess, time, urllib.request, urllib.error
 import re
 from ctypes import wintypes
 from urllib.parse import urlparse
-from validation import TOKEN, TOKEN_MISMATCH, TokenMismatch, restore_line_breaks
+from validation import (
+    TOKEN,
+    TOKEN_MISMATCH,
+    TokenMismatch,
+    restore_line_breaks,
+    restore_dialogue_quotes,
+)
 from core import POLICY_PATH, SHARED, dump, validate
 from speaker_context import GUIDANCE, project_rules
 from long_text import estimate_tokens, OutputTruncated, RequestTooLarge
@@ -790,6 +796,13 @@ def _process_record_direct(provider, stage, entry):
         reasons = []
         if text != before_wrap:
             reasons.append("Восстановлены пропущенные переносы строк по границам слов")
+        quoted = restore_dialogue_quotes(source, text)
+        if source.count(r"\d") == 2 and quoted.count(r"\d") != 2:
+            raise ScriptRepairFailed(r"Не совпадают парные метки \d", candidate=text)
+        if quoted != text:
+            validate(source, quoted)
+            text = quoted
+            reasons.append(r"Восстановлены внешние метки \d")
         if repaired:
             reasons.append(
                 "Автоисправлено смешение алфавитов; перевод проверен повторно"
